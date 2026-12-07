@@ -16,6 +16,8 @@ The pitch awaits Per’s approval for circulation. The first board decision will
 
 Pipe is a native macOS Services app for running selected text through a shell command. In Typora or Mail, select a passage and choose **Services → Pipe…**. Enter `grep dalum | wc -l`, press Return, and paste the count with ⌘V. On Per’s Mac the Service uses **⌃⌥⌘L**.
 
+In the command field, ↑ recalls older commands and ↓ moves forward. Moving past the newest command restores the draft you were typing. You can edit a recalled command and press Return to run it on the current selection. Pipe keeps the 100 most recent distinct commands you submitted, including commands that failed, in its local preferences. Browsing and cancelling leave the saved history intact.
+
 The command runs in noninteractive `/bin/zsh -f` with the app’s environment. Use the full path for a tool outside that PATH. The selected text goes to standard input. On exit status zero, Pipe copies the command’s UTF-8 standard output, including any trailing newline. A nonzero exit shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command. The source document is only edited if you paste into it. Undo for that paste belongs to the source app.
 
 ### Build and install
@@ -38,6 +40,10 @@ Open **System Settings → Keyboard → Keyboard Shortcuts → Services** and as
 swiftc -swift-version 6 software/Sources/ShellRunner.swift software/Tests/ShellRunnerTests.swift \
   -o "$TMPDIR/pipe-runner-tests"
 "$TMPDIR/pipe-runner-tests"
+
+swiftc -swift-version 6 software/Sources/CommandHistory.swift software/Tests/CommandHistoryTests.swift \
+  -o "$TMPDIR/pipe-history-tests"
+"$TMPDIR/pipe-history-tests"
 ```
 
 On 7 December 2026 the runner tests passed on macOS 27.2.1. In a separate hands-on check, ⌃⌥⌘L opened Pipe with the command field focused in both Typora and Mail. The Typora count produced `2`. In Mail, a command that wrote partial output and exited with status 7 showed its diagnostic. Editing the command to `wc -w` and pressing Return produced `1` from the same selection. The clipboard checks included the spaces and newline printed by `wc`.

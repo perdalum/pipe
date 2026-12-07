@@ -7,6 +7,7 @@ final class CommandSession: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var diagnostic: String?
     var close: () -> Void = {}
+    var history = CommandHistory()
     private let input: String
     private let runner = ShellRunner()
     private var dismissed = false
@@ -17,6 +18,7 @@ final class CommandSession: ObservableObject {
 
     func submit() {
         guard !running, !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        history.record(command)
         diagnostic = nil
         running = true
         runner.run(command: command, input: input) { [weak self] result in
@@ -53,6 +55,8 @@ struct CommandPrompt: View {
                 .font(.system(.body, design: .monospaced))
                 .textFieldStyle(.roundedBorder)
                 .focused($editing)
+                .help("Use ↑ and ↓ to browse command history.")
+                .accessibilityHint("Use the up and down arrow keys to browse command history.")
                 .disabled(session.running)
                 .onSubmit { session.submit() }
             if let message = session.diagnostic {

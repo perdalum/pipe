@@ -20,7 +20,32 @@ enum PipeApp {
 
 // This panel borrows keyboard focus while the source app stays active.
 private final class CommandPanel: NSPanel {
+    weak var commandSession: CommandSession?
     override var canBecomeKey: Bool { true }
+
+    override func sendEvent(_ event: NSEvent) {
+        // The native field editor handles arrow keys before the SwiftUI view sees them.
+        // Leave selection shortcuts and input-method composition to the editor.
+        guard event.type == .keyDown,
+              event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty,
+              let editor = firstResponder as? NSTextView, editor.isFieldEditor, !editor.hasMarkedText(),
+              let session = commandSession, !session.running else {
+            super.sendEvent(event)
+            return
+        }
+        let recalled: String?
+        switch event.specialKey {
+        case .upArrow: recalled = session.history.older(from: editor.string)
+        case .downArrow: recalled = session.history.newer(from: editor.string)
+        default:
+            super.sendEvent(event)
+            return
+        }
+        if let recalled {
+            let wholeField = NSRange(location: 0, length: (editor.string as NSString).length)
+            editor.insertText(recalled, replacementRange: wholeField)
+        }
+    }
 }
 
 @MainActor
@@ -65,6 +90,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self.session = session
         let window = CommandPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
+        window.commandSession = session
         window.isFloatingPanel = true
         window.hidesOnDeactivate = false
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
