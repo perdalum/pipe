@@ -1,0 +1,43 @@
+# Lean, Mean, CLI Sidecar
+
+A small native Mac editor for writing prose, editing code and running selected text through UNIX filters. Development takes place locally on Per’s Mac.
+
+| Where | What belongs here |
+| --- | --- |
+| [Board draft](board/idea-pitch.md) | Proposals for Per to review before circulation. |
+| [Project support](project-support/original-pitch.md) | Per’s original brief and supporting material. |
+| [Software](software/) | Editor source in `Sources/`. Unit and integration tests in `Tests/`. |
+| [UX/UI review](review/ux-ui/README.md) | Hands-on editing scenarios and observations from the running app. |
+| [Working agreement](AGENTS.md) | Project roles, decision records and development conventions. |
+
+The pitch awaits Per’s approval for circulation. The first board decision will open the root `DECISIONS.md`. Build and test commands will be added with the first runnable editor.
+
+## Pipe
+
+Pipe is a native macOS Services app for running selected text through a shell command. In Typora or Mail, select a passage and choose **Services → Pipe…**. Enter `grep dalum | wc -l`, press Return, and paste the count with ⌘V. On Per’s Mac the Service uses **⌃⌥⌘L**.
+
+The command runs in noninteractive `/bin/zsh -f` with the app’s environment. Use the full path for a tool outside that PATH. The selected text goes to standard input. On exit status zero, Pipe copies the command’s UTF-8 standard output, including any trailing newline. A nonzero exit shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command. The source document is only edited if you paste into it. Undo for that paste belongs to the source app.
+
+### Build and install
+
+Use a Mac with Xcode 16 or later. Pipe targets macOS 14 or later and uses SwiftUI, AppKit and Foundation. Open `software/Pipe.xcodeproj` to edit the app. From the repository root, build and install a local copy with:
+
+```sh
+xcodebuild -project software/Pipe.xcodeproj -scheme Pipe -configuration Release \
+  -derivedDataPath "$TMPDIR/PipeBuild" build
+mkdir -p "$HOME/Applications"
+ditto "$TMPDIR/PipeBuild/Build/Products/Release/Pipe.app" "$HOME/Applications/Pipe.app"
+open "$HOME/Applications/Pipe.app"
+```
+
+Open **System Settings → Keyboard → Keyboard Shortcuts → Services** and assign **⌃⌥⌘L** to **Pipe…** under Text. If upgrading from the Automator prototype, clear the shortcut for **Count Lines Containing dalum** first. Invoke Pipe from a selection in an app that offers text Services.
+
+### Test
+
+```sh
+swiftc -swift-version 6 software/Sources/ShellRunner.swift software/Tests/ShellRunnerTests.swift \
+  -o "$TMPDIR/pipe-runner-tests"
+"$TMPDIR/pipe-runner-tests"
+```
+
+On 7 December 2026 the runner tests passed on macOS 27.2.1. In a separate hands-on check, ⌃⌥⌘L opened Pipe with the command field focused in both Typora and Mail. The Typora count produced `2`. In Mail, a command that wrote partial output and exited with status 7 showed its diagnostic. Editing the command to `wc -w` and pressing Return produced `1` from the same selection. The clipboard checks included the spaces and newline printed by `wc`.
