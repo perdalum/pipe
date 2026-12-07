@@ -41,3 +41,5 @@ swiftc -swift-version 6 software/Sources/ShellRunner.swift software/Tests/ShellR
 ```
 
 On 7 December 2026 the runner tests passed on macOS 27.2.1. In a separate hands-on check, ⌃⌥⌘L opened Pipe with the command field focused in both Typora and Mail. The Typora count produced `2`. In Mail, a command that wrote partial output and exited with status 7 showed its diagnostic. Editing the command to `wc -w` and pressing Return produced `1` from the same selection. The clipboard checks included the spaces and newline printed by `wc`.
+
+For a focus regression check, select a word in Typora, run `tr '[:lower:]' '[:upper:]'` with Return, and press ⌘V as soon as the prompt closes. The uppercase word should replace the selection, and ⌘Z should restore it. Repeat in a Mail draft using the **Run and Copy** button. Keep the mouse away from the editor between running the filter and pasting.

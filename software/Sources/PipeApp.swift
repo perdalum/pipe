@@ -18,11 +18,15 @@ enum PipeApp {
     }
 }
 
+// This panel borrows keyboard focus while the source app stays active.
+private final class CommandPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
 @MainActor
 final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow?
     private var session: CommandSession?
-    private var sourceApp: NSRunningApplication?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let main = NSMenu()
@@ -49,7 +53,6 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                        error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         guard session == nil else {
             window?.makeKeyAndOrderFront(nil)
-            NSApp.activate()
             error.pointee = "Finish or cancel the open Pipe command first."
             return
         }
@@ -58,11 +61,13 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             error.pointee = "Select plain text and invoke Pipe again."
             return
         }
-        sourceApp = NSWorkspace.shared.frontmostApplication
         let session = CommandSession(input: input)
         self.session = session
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable],
-                              backing: .buffered, defer: false)
+        let window = CommandPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel],
+                                  backing: .buffered, defer: false)
+        window.isFloatingPanel = true
+        window.hidesOnDeactivate = false
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         self.window = window
         window.title = "Pipe"
         window.isReleasedWhenClosed = false
@@ -70,7 +75,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         session.close = { [weak window] in window?.close() }
         window.contentViewController = NSHostingController(rootView: CommandPrompt(session: session))
         window.center()
-        NSApp.activate()
+        if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -78,10 +83,10 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         session?.dismiss()
         session = nil
         window = nil
-        if NSApp.isActive, let sourceApp, sourceApp != .current {
-            NSApp.yieldActivation(to: sourceApp)
-            sourceApp.activate(options: [])
+        // A window can still be activated explicitly. Hiding after AppKit has
+        // finished closing it returns that activation to the previous app.
+        DispatchQueue.main.async { [weak self] in
+            if self?.session == nil, NSApp.isActive { NSApp.hide(nil) }
         }
-        sourceApp = nil
     }
 }
