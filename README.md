@@ -1,3 +1,5 @@
+<img src="docs/images/pipe-icon.png" alt="Pipe app icon, a curved briar pipe on an ivory background" width="128" height="128">
+
 # Pipe
 
 Pipe runs shell commands on selected text in Mac apps. It handles **⌃⌥⌘R** directly. The filter and insertion shortcuts use the **Services** menu.
