@@ -1,12 +1,13 @@
 Unreleased
 
-- Complete relative paths from the document folder. Press Tab after `cat ./` to see its entries immediately. Quick Command completes from home.
+2.0.0 · 2026-12-08
 
-- Recognize window file URLs and absolute document paths. Selection and insertion prompts explain when Accessibility access is needed to use the document folder.
+- **Changed default working directory.** Filtering a selection, executing selected text, and inserting command output now start in the saved document’s folder when available. Relative paths in existing commands, including output redirections, can point to different files after upgrading. Quick Command and sources without a local file start in `$HOME`. For a command that should always use home, write its path explicitly, for example `sort > ~/sorted.txt`.
+- Complete relative paths from the starting folder. Type `cat ./` and press Tab to see the document folder’s entries. A single match fills in immediately.
+- Selection and insertion prompts explain when Pipe needs Accessibility permission to read the document folder.
+- Executing selected text with ⌃⌥⌘R shows “Running…” after half a second and “Copied to clipboard” for two seconds after success. Keyboard focus stays with the source app.
 
-- Run selection and insertion commands in the saved document’s folder when available. Quick Command and sources without a local file start in the home directory.
-
-- Show a temporary status message for the execute-selection shortcut. It confirms the clipboard write and leaves keyboard focus in the source app.
+1.1.0 · 2026-12-08
 
 - Drag the edges or corners of the Pipe window to resize Quick Command and Preview. The output expands with the window.
 
