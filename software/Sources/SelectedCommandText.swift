@@ -48,23 +48,41 @@ enum SelectedCommandText {
     // Services supply text on a pasteboard. Capture the source window before showing Pipe.
     @MainActor
     static func frontmostDocumentURL() -> URL? {
-        guard AXIsProcessTrusted(), let source = NSWorkspace.shared.frontmostApplication,
-              source.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+        let workspace = NSWorkspace.shared
+        guard AXIsProcessTrusted(), let source = workspace.frontmostApplication,
+              source != .current else { return nil }
         let app = AXUIElementCreateApplication(source.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 0.3)
-        let url = documentURL(of: element(kAXFocusedWindowAttribute, of: app))
-        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier else { return nil }
+        let focusedWindow = element(kAXFocusedWindowAttribute, of: app)
+        let window = focusedWindow ?? element(kAXFocusedUIElementAttribute, of: app).flatMap {
+            element(kAXWindowAttribute, of: $0)
+        }
+        let url = documentURL(of: window)
+        guard workspace.frontmostApplication?.processIdentifier == source.processIdentifier else { return nil }
         return url
     }
 
     private static func documentURL(of window: AXUIElement?) -> URL? {
         guard let window else { return nil }
         AXUIElementSetMessagingTimeout(window, 0.3)
-        // The window represents the document. An embedded web view may instead point at the editor's own HTML.
-        let value = attribute(kAXDocumentAttribute, of: window)
-        if let url = value as? URL { return url }
-        guard let string = value as? String else { return nil }
-        return URL(string: string)
+        // Read only the window. Typora’s embedded editor points at its own index.html.
+        for key in [kAXDocumentAttribute, kAXURLAttribute] {
+            if let url = localFileURL(attribute(key, of: window)) { return url }
+        }
+        return nil
+    }
+
+    static func localFileURL(_ value: Any?) -> URL? {
+        let url: URL?
+        if let string = value as? String {
+            // A literal POSIX path may contain spaces, # or percent escapes of its own.
+            url = string.hasPrefix("/") ? URL(fileURLWithPath: string) : URL(string: string)
+        } else {
+            url = value as? URL
+        }
+        guard let url, url.isFileURL, url.path.hasPrefix("/"),
+              (url.host ?? "").isEmpty || url.host?.lowercased() == "localhost" else { return nil }
+        return url
     }
 
     // The frontmost app supplies the focused element, even when a WebKit helper

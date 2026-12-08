@@ -244,7 +244,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         let runner = ShellRunner(documentURL: SelectedCommandText.frontmostDocumentURL())
-        showPrompt(CommandSession(input: input, runner: runner))
+        showPrompt(CommandSession(input: input, runner: runner, needsDocumentAccess: !AXIsProcessTrusted()))
     }
 
     @objc(executeSelectedCommand:userData:error:)
@@ -295,7 +295,8 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         let runner = ShellRunner(documentURL: SelectedCommandText.frontmostDocumentURL())
-        let session = CommandSession(input: "", insertionPasteboard: board, runner: runner)
+        let session = CommandSession(input: "", insertionPasteboard: board, runner: runner,
+                                     needsDocumentAccess: !AXIsProcessTrusted())
         let panel = showPrompt(session)
         // A return-valued Service must finish writing before its callback returns.
         // End the modal session shortly before the 15-minute timeout in Info.plist.

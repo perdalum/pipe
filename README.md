@@ -47,7 +47,7 @@ In the command field, ↑ recalls older commands and ↓ moves forward. Moving p
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
 
-When you filter a selection, execute selected text, or insert at the caret, Pipe asks the source app for the document’s file URL using its existing Accessibility access. For a saved file, relative paths start in its containing folder. For example, with `~/Notes/draft.md` open, `pwd` prints your Notes folder. If the app supplies no accessible local file (such as an unsaved document or an ordinary Mail message), Pipe starts in `$HOME`. Quick Command also starts in `$HOME`. Pipe then starts noninteractive `/bin/zsh -f` and reads your optional `~/.piperc`, so an explicit `cd` there still takes precedence.
+When you filter a selection, execute selected text, or insert at the caret, Pipe asks the source app for the document’s file URL using its existing Accessibility access. For a saved file, relative paths start in its containing folder. For example, with `~/Notes/draft.md` open, `pwd` prints your Notes folder. If the app supplies no accessible local file (such as an unsaved document or an ordinary Mail message), Pipe starts in `$HOME`. If Pipe needs Accessibility permission, the selection and insertion prompts tell you. Enable the installed Pipe in **System Settings → Privacy & Security → Accessibility**, then invoke the Service again from the document. Quick Command also starts in `$HOME`. Pipe then starts noninteractive `/bin/zsh -f` and reads your optional `~/.piperc`, so an explicit `cd` there still takes precedence.
 
 By default, Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
 
@@ -90,7 +90,7 @@ At login, Pipe starts quietly so its shortcuts are available. With Pipe quit, ru
 open "$HOME/Applications/Pipe.app" --args --setup-shortcut
 ```
 
-In **System Settings → Privacy & Security → Accessibility**, enable **Pipe** once for your account. Pipe reads the current selection when you press the shortcut. In **System Settings → General → Login Items & Extensions**, you can enable or disable **Pipe** at login. A locally rebuilt copy can need fresh approval. If macOS keeps asking, remove the old Pipe entry with **−**, click **+**, and use **⇧⌘G** to select `~/Applications/Pipe.app`. Enable that copy and relaunch Pipe.
+In **System Settings → Privacy & Security → Accessibility**, enable **Pipe** once for your account. Pipe reads the current selection when you press the shortcut. In **System Settings → General → Login Items & Extensions**, you can enable or disable **Pipe** at login. A locally rebuilt copy can need fresh approval. If macOS keeps asking, remove the old Pipe entry with **−**, click **+**, and use **⇧⌘G** to select the copy you run (on this Mac, `/Applications/Pipe.app`). Enable that copy and relaunch Pipe.
 
 ### Test
 
@@ -99,7 +99,7 @@ swiftc -swift-version 6 software/Sources/PathCompletion.swift software/Tests/Pat
   -o "$TMPDIR/pipe-path-tests"
 "$TMPDIR/pipe-path-tests"
 
-swiftc -swift-version 6 software/Sources/ShellRunner.swift software/Tests/ShellRunnerTests.swift \
+swiftc -swift-version 6 software/Sources/{SelectedCommandText,ShellRunner}.swift software/Tests/ShellRunnerTests.swift \
   -o "$TMPDIR/pipe-runner-tests"
 "$TMPDIR/pipe-runner-tests"
 

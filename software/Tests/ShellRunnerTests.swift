@@ -31,6 +31,16 @@ struct ShellRunnerTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         let document = folder.appendingPathComponent("source %20.md")
         try Data("sibling".utf8).write(to: document)
+        // Editors expose the window document as a URL, a URL string, or a literal POSIX path.
+        for value: Any in [document as NSURL, document.absoluteString, document.path] {
+            let fromWindow = SelectedCommandText.localFileURL(value)
+            precondition(fromWindow?.path == document.path)
+            let runner = ShellRunner(configurationURL: config, documentURL: fromWindow)
+            expect(try await output("cat 'source %20.md'", using: runner), "sibling")
+        }
+        for value in ["untitled.md", "https://example.invalid/page", "file://unavailable.invalid/etc/hosts"] {
+            precondition(SelectedCommandText.localFileURL(value) == nil)
+        }
         let fromDocument = ShellRunner(configurationURL: config, documentURL: document)
         expect(try await output("cat 'source %20.md'", using: fromDocument), "sibling")
         for unavailable in [URL(string: "https://example.invalid/page")!,

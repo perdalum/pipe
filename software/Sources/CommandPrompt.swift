@@ -32,6 +32,7 @@ final class CommandSession: ObservableObject {
     @Published private(set) var diagnostic: String?
     private(set) var returnsToSourceOnClose = false
     private(set) var didInsert = false
+    let needsDocumentAccess: Bool
     let isQuickCommand: Bool
     var displayedResultToCopy: String? {
         guard isQuickCommand, !running, !searching, !showingShortcuts, !dismissed,
@@ -54,7 +55,9 @@ final class CommandSession: ObservableObject {
     private let runner: ShellRunner
     private var dismissed = false
 
-    init(input: String, insertionPasteboard: NSPasteboard? = nil, isQuickCommand: Bool = false, runner: ShellRunner? = nil) {
+    init(input: String, insertionPasteboard: NSPasteboard? = nil, isQuickCommand: Bool = false, runner: ShellRunner? = nil,
+         needsDocumentAccess: Bool = false) {
+        self.needsDocumentAccess = needsDocumentAccess
         self.runner = runner ?? ShellRunner()
         self.isQuickCommand = isQuickCommand
         self.input = input
@@ -204,6 +207,10 @@ struct CommandPrompt: View {
         if session.searching {
             historySearch
         } else {
+            if session.needsDocumentAccess {
+                Text("Starting in $HOME. To use the document folder, enable Pipe in System Settings → Privacy & Security → Accessibility, then reopen this prompt.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if !session.pathMatches.isEmpty {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
