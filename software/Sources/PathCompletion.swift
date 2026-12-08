@@ -6,16 +6,21 @@ struct PathCompletion: Sendable {
     private let quoting: Quoting
     private let path: String
 
+    var listsDirectory: Bool { !path.hasPrefix("/") && !path.hasPrefix("~/") && path.hasSuffix("/") }
+
     init?(beforeCaret text: Substring) {
         var quote = Quoting.bare
         var word = ""
         var start = text.startIndex
         var literal = true
+        var isArgument = false
         var i = start
         while i != text.endIndex {
             let c = text[i]
             i = text.index(after: i)
             if quote == .bare && (c.isWhitespace || "|&;()<>".contains(c)) {
+                if c.isNewline || "|&;()".contains(c) { isArgument = false }
+                else if !word.isEmpty || "<>".contains(c) { isArgument = true }
                 word = ""
                 start = i
                 literal = true
@@ -38,7 +43,14 @@ struct PathCompletion: Sendable {
                 word.append(c)
             }
         }
-        guard literal, word.hasPrefix("/") || text[start...].hasPrefix("~/") else { return nil }
+        guard literal, let first = word.first else { return nil }
+        if first == "~" {
+            guard text[start...].hasPrefix("~/") else { return nil }
+        } else if first != "/" && !word.hasPrefix("./") && !word.hasPrefix("../") {
+            // Bare arguments may be files. Leave command names and shell options to the editor.
+            guard (isArgument || word.contains("/")), !"-#=!".contains(first),
+                  !word.contains("="), !word.contains("://") else { return nil }
+        }
         quoting = quote
         path = word
     }
@@ -48,13 +60,19 @@ struct PathCompletion: Sendable {
         let matches: [String]
     }
 
-    func lookup(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Result? {
-        guard let slash = path.lastIndex(of: "/") else { return nil }
-        let directory = String(path[...slash])
-        let folder = directory.hasPrefix("~/")
-            ? home.appendingPathComponent(String(directory.dropFirst(2))).path
-            : directory
-        let prefix = String(path[path.index(after: slash)...])
+    func lookup(workingDirectory: @autoclosure () -> URL,
+                home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Result? {
+        let start = path.lastIndex(of: "/").map { path.index(after: $0) } ?? path.startIndex
+        let directory = path[..<start]
+        let folder: String
+        if directory.hasPrefix("~/") {
+            folder = home.appendingPathComponent(String(directory.dropFirst(2))).path
+        } else if directory.hasPrefix("/") {
+            folder = String(directory)
+        } else {
+            folder = workingDirectory().appendingPathComponent(String(directory)).path
+        }
+        let prefix = String(path[start...])
         let files = FileManager.default
         guard let entries = try? files.contentsOfDirectory(atPath: folder) else { return nil }
         var matches: [String] = []

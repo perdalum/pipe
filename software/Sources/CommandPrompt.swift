@@ -52,7 +52,7 @@ final class CommandSession: ObservableObject {
     @Published private var input: String
     var canUseSelectionAsCommand: Bool { !input.isEmpty && !isInserting }
     private let insertionPasteboard: NSPasteboard?
-    private let runner: ShellRunner
+    let runner: ShellRunner
     private var dismissed = false
 
     init(input: String, insertionPasteboard: NSPasteboard? = nil, isQuickCommand: Bool = false, runner: ShellRunner? = nil,

@@ -1,5 +1,7 @@
 Unreleased
 
+- Complete relative paths from the document folder. Press Tab after `cat ./` to see its entries immediately. Quick Command completes from home.
+
 - Recognize window file URLs and absolute document paths. Selection and insertion prompts explain when Accessibility access is needed to use the document folder.
 
 - Run selection and insertion commands in the saved document’s folder when available. Quick Command and sources without a local file start in the home directory.

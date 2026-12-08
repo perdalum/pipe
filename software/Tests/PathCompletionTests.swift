@@ -13,7 +13,7 @@ import Foundation
         try files.createSymbolicLink(at: home.appendingPathComponent("Link"), withDestinationURL: downloads)
 
         func result(_ draft: String) -> PathCompletion.Result? {
-            PathCompletion(beforeCaret: draft[...])?.lookup(home: home)
+            PathCompletion(beforeCaret: draft[...])?.lookup(workingDirectory: downloads, home: home)
         }
         precondition(result("cp ~/Dow")?.insertion == "nloads/")
         precondition(result("cp ~/Li")?.insertion == "nk/")
@@ -26,7 +26,22 @@ import Foundation
         precondition(result("cp \"\(downloads.path)/Meeting")?.insertion == " notes.txt")
         precondition(result("cp '\(downloads.path)/Jo")?.insertion == #"'\''s $5.txt"#)
         precondition(result("cp \"\(downloads.path)/Jo")?.insertion == #"'s \$5.txt"#)
-        for unsupported in ["cp Dow", "cp '~/'Dow", #"cp \~/Dow"#, "cp ~/Downloads/$var", "cp ~/missing"] {
+        let visible = ["Jo's $5.txt", "Meeting notes.txt", "report.pdf", "report.txt"]
+        precondition(result("cat ./")?.matches == visible)
+        precondition(PathCompletion(beforeCaret: "cat ./"[...])?.listsDirectory == true)
+        precondition(PathCompletion(beforeCaret: "cat ./rep"[...])?.listsDirectory == false)
+        precondition(result("cat rep")?.insertion == "ort.")
+        precondition(result("cat ./rep")?.matches == ["report.pdf", "report.txt"])
+        precondition(result("cat ../Dow")?.insertion == "nloads/")
+        precondition(result("cat ../Downloads/Meeting")?.insertion == #"\ notes.txt"#)
+        precondition(result("cat './Jo")?.insertion == #"'\''s $5.txt"#)
+        precondition(result("cat ./.")?.matches == [".private"])
+        precondition(result("cat <rep")?.insertion == "ort.")
+        let nested = downloads.appendingPathComponent("notes")
+        try files.createDirectory(at: nested, withIntermediateDirectories: false)
+        try Data().write(to: nested.appendingPathComponent("sample.txt"))
+        precondition(result("cat notes/sa")?.insertion == "mple.txt")
+        for unsupported in ["rep", "cat | rep", "cat ./missing/", "cat ", "cat -v", "cp '~/'Dow", #"cp \~/Dow"#, "cp ~/Downloads/$var", "cp ~/missing"] {
             precondition(result(unsupported) == nil)
         }
         print("Path completion tests passed")

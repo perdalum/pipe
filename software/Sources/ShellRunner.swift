@@ -13,17 +13,29 @@ final class ShellRunner {
         self.configurationURL = configurationURL
     }
 
+    // Validate on the worker before completion or execution: a file or volume can disappear while the prompt is open.
+    nonisolated var workingDirectory: URL {
+        let files = FileManager.default
+        guard let document = documentURL, document.isFileURL,
+              (document.host ?? "").isEmpty || document.host?.lowercased() == "localhost",
+              document.path.hasPrefix("/"), !document.path.utf8.contains(0) else { return files.homeDirectoryForCurrentUser }
+        var isDirectory: ObjCBool = false
+        let parent = document.deletingLastPathComponent()
+        guard files.fileExists(atPath: document.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue, files.isExecutableFile(atPath: parent.path) else { return files.homeDirectoryForCurrentUser }
+        return parent
+    }
+
     func run(command: String, input: String, completion: @escaping (Result<String, Error>) -> Void) {
         guard active == nil else {
             completion(.failure(ShellFailure("A command is already running.")))
             return
         }
         let invocation = ShellInvocation(configurationURL: configurationURL)
-        let documentURL = self.documentURL
         active = invocation
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try invocation.execute(command: command, input: input, documentURL: documentURL) }
+                Result { try invocation.execute(command: command, input: input, workingDirectory: self.workingDirectory) }
             }.value
             active = nil
             completion(invocation.isCancelled ? .failure(CancellationError()) : result)
@@ -68,7 +80,7 @@ private final class ShellInvocation: @unchecked Sendable {
         }
     }
 
-    func execute(command: String, input: String, documentURL: URL?) throws -> String {
+    func execute(command: String, input: String, workingDirectory: URL) throws -> String {
         if isCancelled { throw CancellationError() }
         let stdin = try temporaryFile()
         let stdout = try temporaryFile()
@@ -81,7 +93,7 @@ private final class ShellInvocation: @unchecked Sendable {
         try stdin.seek(toOffset: 0)
 
         let shell = Process()
-        shell.currentDirectoryURL = workingDirectory(for: documentURL)
+        shell.currentDirectoryURL = workingDirectory
         shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // A second parse after sourcing makes aliases available on the very first
         // command. Keep the selection on stdin and leave zsh's $0 and $@ alone.
@@ -131,19 +143,6 @@ private final class ShellInvocation: @unchecked Sendable {
         // Swift treats CRLF as a single Character.
         if !preserve, let last = text.last, last == "\n" || last == "\r\n" { return String(text.dropLast()) }
         return text
-    }
-
-    // Validate on the worker for each run: a file or volume can disappear while the prompt is open.
-    private func workingDirectory(for document: URL?) -> URL {
-        let files = FileManager.default
-        guard let document, document.isFileURL,
-              (document.host ?? "").isEmpty || document.host?.lowercased() == "localhost",
-              document.path.hasPrefix("/"), !document.path.utf8.contains(0) else { return files.homeDirectoryForCurrentUser }
-        var isDirectory: ObjCBool = false
-        let parent = document.deletingLastPathComponent()
-        guard files.fileExists(atPath: document.path, isDirectory: &isDirectory),
-              !isDirectory.boolValue, files.isExecutableFile(atPath: parent.path) else { return files.homeDirectoryForCurrentUser }
-        return parent
     }
 
     // POSIX single quotes keep the value literal until zsh is ready to evaluate it.

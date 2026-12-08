@@ -49,8 +49,11 @@ private final class CommandPanel: NSPanel {
         }
         lastTab = (text, selection.location)
         // A mounted directory may be slow. Only apply the result to the original draft and caret.
+        let runner = session.runner
         completionTask = Task { [weak self, weak editor, weak session] in
-            let result = await Task.detached(priority: .userInitiated) { path.lookup() }.value
+            let result = await Task.detached(priority: .userInitiated) {
+                path.lookup(workingDirectory: runner.workingDirectory)
+            }.value
             guard !Task.isCancelled, let self else { return }
             self.completionTask = nil
             guard let editor, let session, self.firstResponder === editor, self.isVisible,
@@ -66,7 +69,7 @@ private final class CommandPanel: NSPanel {
             }
             if result.matches.count > 1 {
                 self.lastTab = (editor.string, editor.selectedRange().location)
-                if self.showMatches { session.pathMatches = result.matches }
+                if self.showMatches || path.listsDirectory { session.pathMatches = result.matches }
             } else {
                 self.resetCompletion()
             }
