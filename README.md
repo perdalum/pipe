@@ -2,6 +2,8 @@
 
 # Pipe
 
+![Pipe running shell commands on selected text and previewing the results](docs/images/Pipe-demo-small.gif)
+
 Pipe runs shell commands on selected text in Mac apps. You can also open a quick command from Finder or another app to look something up.
 
 After assigning the filter shortcut in **Shortcuts…**, select text in an editor, press **⌃⌥⌘L**, enter `sort | uniq`, and press Return. Paste the sorted, distinct lines with **⌘V**.
