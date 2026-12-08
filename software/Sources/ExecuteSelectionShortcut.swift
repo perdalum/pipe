@@ -33,11 +33,21 @@ final class ExecuteSelectionShortcut {
     }
 
     private let registration = Registration()
+    private let defaults: UserDefaults
+    private static let preferenceKey = "executeSelectionBinding"
+    private(set) var binding: ExecuteBinding
+    var isRegistered: Bool { registration.hotKey != nil }
+    private var registrationID: UInt32 = 0
     private let onPress: (NSRunningApplication) -> Void
     private var lastAppSwitch: EventTime = 0
     private var keyIsDown = false
 
-    init(onPress: @escaping (NSRunningApplication) -> Void) {
+    init(defaults: UserDefaults = .standard, onPress: @escaping (NSRunningApplication) -> Void) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.preferenceKey),
+           let saved = try? JSONDecoder().decode(ExecuteBinding.self, from: data), saved.isValid {
+            binding = saved
+        } else { binding = .standard }
         self.onPress = onPress
         registration.owner = self
     }
@@ -60,20 +70,52 @@ final class ExecuteSelectionShortcut {
             return
         }
 
-        let identity = EventHotKeyID(signature: Self.signature, id: 1)
-        let result = RegisterEventHotKey(UInt32(kVK_ANSI_R), UInt32(controlKey | optionKey | cmdKey),
-                                         identity, GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &registration.hotKey)
-        guard result == noErr else {
-            Self.log.error("Could not reserve the execute-selection shortcut (OSStatus \(result)).")
-            registration.stop()
-            return
-        }
+        do { try reserve(binding) }
+        catch { Self.log.error("Execute shortcut unavailable: \(error.localizedDescription)") }
         // Discard a delayed press that predates a switch to another application.
         registration.activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.lastAppSwitch = GetCurrentEventTime() }
         }
+    }
+
+    private struct BindingError: LocalizedError {
+        let errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+
+    func change(to candidate: ExecuteBinding) throws {
+        guard candidate.isValid else { throw BindingError("Choose a key and at least Control, Option, or Command.") }
+        guard registration.hotKey == nil || candidate != binding else { return }
+        let key = ExecuteBinding.keys.first { $0.code == candidate.keyCode }?.label
+        let conflict = ServiceBindings.read().values.contains { value in
+            guard let (flags, label) = ServiceBindings.parts(value) else { return false }
+            return flags == candidate.modifiers && label == key
+        }
+        guard !conflict else { throw BindingError("A macOS Service already uses this shortcut. Choose another combination.") }
+        let data = try JSONEncoder().encode(candidate)
+        try reserve(candidate)
+        binding = candidate
+        defaults.set(data, forKey: Self.preferenceKey)
+    }
+
+    private func reserve(_ candidate: ExecuteBinding) throws {
+        guard registration.handler != nil else { throw BindingError("Pipe could not start its shortcut handler. Relaunch Pipe and try again.") }
+        let nextID = registrationID &+ 1
+        let identity = EventHotKeyID(signature: Self.signature, id: nextID)
+        var newKey: EventHotKeyRef?
+        let status = RegisterEventHotKey(candidate.keyCode, candidate.modifiers, identity,
+                                         GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &newKey)
+        guard status == noErr, let newKey else { throw BindingError("This shortcut is unavailable. Choose another combination.") }
+        // Keep the old binding live until the replacement has been acquired.
+        if let old = registration.hotKey, UnregisterEventHotKey(old) != noErr {
+            UnregisterEventHotKey(newKey)
+            throw BindingError("Pipe could not release the previous shortcut. Relaunch Pipe and try again.")
+        }
+        registration.hotKey = newKey
+        registrationID = nextID
+        keyIsDown = false
     }
 
     func stop() {
@@ -99,7 +141,7 @@ final class ExecuteSelectionShortcut {
                                        EventParamType(typeEventHotKeyID), nil,
                                        MemoryLayout<EventHotKeyID>.size, nil, &identity)
         guard status == noErr, registration.hotKey != nil, identity.signature == Self.signature,
-              identity.id == 1 else { return OSStatus(eventNotHandledErr) }
+              identity.id == registrationID else { return OSStatus(eventNotHandledErr) }
         if GetEventKind(event) == UInt32(kEventHotKeyReleased) {
             keyIsDown = false
             return noErr

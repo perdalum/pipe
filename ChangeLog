@@ -1,5 +1,7 @@
 Unreleased
 
+- Customize the three global shortcuts from **Shortcuts…** in the Pipe prompt. The execute shortcut updates immediately and is remembered across launches.
+
 - License Pipe under the MIT License.
 
 - Give Pipe a macOS app icon inspired by the tobacco pipe in Magritte’s *La Trahison des images*.

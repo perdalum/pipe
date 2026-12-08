@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor
 final class CommandSession: ObservableObject {
+    @Published var showingShortcuts = false
     @Published var fieldText = "" {
         didSet {
             // Return can commit the same text again. Keep the chosen match in that case.
@@ -145,25 +146,43 @@ final class CommandSession: ObservableObject {
 
 struct CommandPrompt: View {
     @ObservedObject var session: CommandSession
+    let shortcut: ExecuteSelectionShortcut
     @FocusState private var editing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Keep the native field editor in place when ⌘F changes what it edits.
-            TextField(session.searching ? "Find in history" : "Shell command",
-                      text: $session.fieldText,
-                      prompt: Text(session.searching ? "Find in history" : (session.isInserting ? "date -I" : "grep dalum | wc -l")))
-                .font(.system(.body, design: .monospaced))
-                .textFieldStyle(.roundedBorder)
-                .focused($editing)
-                .help(session.searching ? "Use ↑ and ↓ to browse matches." : "Use ⌘F to search or ↑ and ↓ to browse history.")
-                .disabled(session.activeAction == .run)
-                .onSubmit {
-                    if session.searching { session.acceptMatch() } else { session.submit() }
-                }
-            if session.searching {
-                historySearch
+            if session.showingShortcuts {
+                ShortcutSettings(shortcut: shortcut) { session.showingShortcuts = false }
             } else {
+                promptContents
+            }
+        }
+        .padding(18)
+        .frame(width: 570)
+        .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: session.searching) { _, _ in editing = true }
+        .onChange(of: session.running) { _, running in if !running { editing = true } }
+    }
+
+    @ViewBuilder private var promptContents: some View {
+        // Keep the native field editor in place when ⌘F changes what it edits.
+        TextField(session.searching ? "Find in history" : "Shell command",
+                  text: $session.fieldText,
+                  prompt: Text(session.searching ? "Find in history" : (session.isInserting ? "date -I" : "grep dalum | wc -l")))
+            .font(.system(.body, design: .monospaced))
+            .textFieldStyle(.roundedBorder)
+            .focused($editing)
+            .onAppear { DispatchQueue.main.async { editing = true } }
+            .onDisappear { editing = false }
+            .help(session.searching ? "Use ↑ and ↓ to browse matches." : "Use ⌘F to search or ↑ and ↓ to browse history.")
+            .disabled(session.activeAction == .run)
+            .onSubmit {
+                if session.searching { session.acceptMatch() } else { session.submit() }
+            }
+        if session.searching {
+            historySearch
+        } else {
+            HStack {
                 if session.canUseSelectionAsCommand {
                     Button("Use Selection as Command (⌘U)") {
                         session.useSelectionAsCommand()
@@ -174,15 +193,13 @@ struct CommandPrompt: View {
                     .disabled(session.running)
                     .help("Load the selected text into the prompt. The command will receive empty standard input.")
                 }
-                commandActions
+                Spacer()
+                Button("Shortcuts…") { session.showingShortcuts = true }
+                    .controlSize(.small)
+                    .disabled(session.running)
             }
+            commandActions
         }
-        .padding(18)
-        .frame(width: 570)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { editing = true }
-        .onChange(of: session.searching) { _, _ in editing = true }
-        .onChange(of: session.running) { _, running in if !running { editing = true } }
     }
 
     @ViewBuilder private var commandActions: some View {

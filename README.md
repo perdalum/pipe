@@ -10,7 +10,7 @@ This is created by me as director and GPT-6.2 Astra as coder.
 
 [Build and install](#build-and-install) · [Shell configuration](#configure-pipes-shell) · [Changelog](ChangeLog) · [MIT License](LICENSE)
 
-| Shortcut | Command | Example |
+| Default shortcut | Command | Example |
 | --- | --- | --- |
 | **⌃⌥⌘L** | **Pipe…** | Select three lines in Typora or Mail, enter `grep dalum \| wc -l`, and press Return. The selection supplies standard input. Paste the count with ⌘V. |
 | **⌃⌥⌘I** | **Pipe: Insert Command Output…** | Place the caret in editable text, enter `date -I`, and press Return. The command gets empty standard input. The editor inserts the date at the caret and keeps the general clipboard available for your next paste. |
@@ -18,9 +18,16 @@ This is created by me as director and GPT-6.2 Astra as coder.
 
 For a selected command you want to inspect or edit first, press **⌃⌥⌘L**, then **⌘U** for **Use Selection as Command**. Pipe fills the command field with the selected text and switches to empty standard input. You can edit, preview, or press Return to run and copy. If execution fails, Pipe shows the command and its diagnostic in an editable prompt for retry. The clipboard keeps its previous contents.
 
+### Customize the global shortcuts
+
+Open the Pipe prompt and choose **Shortcuts…**. You can also reach the prompt from an app’s **Services → Pipe…** menu. Pipe shows the current assignments for the two Services.
+
+- **Pipe…** and **Insert Command Output…** use macOS Services. Choose **Open Keyboard Settings…**, then **Keyboard Shortcuts → Services → Text**. Double-click the shortcut beside the Pipe entry and press your preferred combination. macOS saves each edit there.
+- **Execute Selected Command** is registered by Pipe. Choose the modifiers and key in the prompt, then click **Done**. To return to ⌃⌥⌘R, choose **Use Default**, then **Done**. If the combination is occupied, Pipe keeps the previous binding.
+
 ### Execute a selected command
 
-Select a command such as `date -I` and press **Control–Option–Command–R**. Pipe asks the frontmost app for its selected text through macOS Accessibility. One Accessibility grant covers all apps whose focused view supplies selected text. Successful runs copy the result to the clipboard without a confirmation dialog. When a text control reports an empty selection, the shortcut does nothing. On keyboard layouts other than US, use the key at the physical R position.
+Select a command such as `date -I` and press **Control–Option–Command–R**. Pipe asks the frontmost app for its selected text through macOS Accessibility. One Accessibility grant covers all apps whose focused view supplies selected text. Successful runs copy the result to the clipboard without a confirmation dialog. When a text control reports an empty selection, the shortcut does nothing. The default uses the physical R position. Pipe shows the corresponding key for your keyboard layout in its shortcut settings.
 
 If Pipe reports that it cannot read the selection, the view may still expose it through Services. In those views, choose **Services → Pipe: Execute Selected Command**. This menu command is a restricted macOS Service, so macOS can ask you to confirm with **Run Service**.
 

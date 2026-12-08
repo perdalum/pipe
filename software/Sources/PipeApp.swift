@@ -28,7 +28,7 @@ private final class CommandPanel: NSPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // Route prompt shortcuts before the field editor interprets Return as Run and Copy.
         if event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
-           let session = commandSession, !session.searching {
+           let session = commandSession, !session.showingShortcuts, !session.searching {
             switch event.charactersIgnoringModifiers {
             case "\r", "\u{3}":
                 session.submit(.preview)
@@ -48,7 +48,7 @@ private final class CommandPanel: NSPanel {
         guard event.type == .keyDown,
               event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty,
               let editor = firstResponder as? NSTextView, editor.isFieldEditor, !editor.hasMarkedText(),
-              let session = commandSession, !session.running else {
+              let session = commandSession, !session.showingShortcuts, !session.running else {
             super.sendEvent(event)
             return
         }
@@ -224,7 +224,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
         session.close = { [weak window] in window?.close() }
-        window.contentViewController = NSHostingController(rootView: CommandPrompt(session: session))
+        window.contentViewController = NSHostingController(rootView: CommandPrompt(session: session, shortcut: executionShortcut))
         window.center()
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         window.makeKeyAndOrderFront(nil)
