@@ -20,7 +20,13 @@ In the command field, ↑ recalls older commands and ↓ moves forward. Moving p
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
 
-The command runs in noninteractive `/bin/zsh -f` with the app’s environment. Use the full path for a tool outside that PATH. The selected text goes to standard input. On exit status zero, Pipe copies the command’s UTF-8 standard output, including any trailing newline. A nonzero exit shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command. The source document is only edited if you paste into it. Undo for that paste belongs to the source app.
+Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. The selected text goes to standard input. On exit status zero, Pipe copies the command’s UTF-8 standard output, including any trailing newline. A nonzero exit shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command. The source document is only edited if you paste into it. Undo for that paste belongs to the source app.
+
+### Configure Pipe’s shell
+
+Run `./software/install-piperc.zsh` once from a terminal with the PATH you want. It creates `~/.piperc` and preserves an existing copy. The file puts the captured directories ahead of the PATH inherited by Pipe and removes duplicates. Edit that list when your tool directories change. Pipe skips your personal `.zprofile`, `.zshrc`, and `.zshenv`.
+
+Define ordinary zsh aliases and functions in `~/.piperc`. The starter file includes `words` to count words and `upper` to convert text to uppercase. Both work in pipelines, such as `upper | sort`. Pipe rereads the file for every submitted command.
 
 ### Build and install
 
@@ -51,3 +57,5 @@ swiftc -swift-version 6 software/Sources/CommandHistory.swift software/Tests/Com
 On 7 December 2026 the runner tests passed on macOS 27.2.1. In a separate hands-on check, ⌃⌥⌘L opened Pipe with the command field focused in both Typora and Mail. The Typora count produced `2`. In Mail, a command that wrote partial output and exited with status 7 showed its diagnostic. Editing the command to `wc -w` and pressing Return produced `1` from the same selection. The clipboard checks included the spaces and newline printed by `wc`.
 
 For a focus regression check, select a word in Typora, run `tr '[:lower:]' '[:upper:]'` with Return, and press ⌘V as soon as the prompt closes. The uppercase word should replace the selection, and ⌘Z should restore it. Repeat in a Mail draft using the **Run and Copy** button. Keep the mouse away from the editor between running the filter and pasting.
+
+On 8 December 2026, the installed app ran `upper | rg -o '[A-Z]+' | words` on “blue moon rising” in Typora. Pasting produced `3`. This exercised a function and an alias from `~/.piperc` together with Homebrew’s `rg`.

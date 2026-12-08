@@ -3,14 +3,19 @@ import Foundation
 
 @MainActor
 final class ShellRunner {
+    private let configurationURL: URL
     private var active: ShellInvocation?
+
+    init(configurationURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".piperc")) {
+        self.configurationURL = configurationURL
+    }
 
     func run(command: String, input: String, completion: @escaping (Result<String, Error>) -> Void) {
         guard active == nil else {
             completion(.failure(ShellFailure("A command is already running.")))
             return
         }
-        let invocation = ShellInvocation()
+        let invocation = ShellInvocation(configurationURL: configurationURL)
         active = invocation
         Task {
             let result = await Task.detached(priority: .userInitiated) {
@@ -33,10 +38,15 @@ private struct ShellFailure: LocalizedError {
 
 // The worker owns the files and waits for exit. The UI can cancel during setup or execution.
 private final class ShellInvocation: @unchecked Sendable {
+    private let configurationURL: URL
     private let lock = NSLock()
     private var process: Process?
     private var cancelled = false
     var isCancelled: Bool { lock.withLock { cancelled } }
+
+    init(configurationURL: URL) {
+        self.configurationURL = configurationURL
+    }
 
     func cancel() {
         lock.withLock {
@@ -63,7 +73,24 @@ private final class ShellInvocation: @unchecked Sendable {
 
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        shell.arguments = ["-f", "-c", command]
+        // A second parse after sourcing makes aliases available on the very first
+        // command. Keep the selection on stdin and leave zsh's $0 and $@ alone.
+        let rc = shellLiteral(configurationURL.path)
+        let script = """
+        if [[ -e \(rc) || -L \(rc) ]]; then
+            if [[ ! -f \(rc) ]]; then
+                builtin print -ru2 -- 'Expected a regular Pipe configuration file:' \(rc)
+                exit 1
+            fi
+            builtin source \(rc) </dev/null >/dev/null || {
+                pipe_config_status=$?
+                builtin print -ru2 -- 'Could not load Pipe configuration:' \(rc)
+                exit "$pipe_config_status"
+            }
+        fi
+        builtin eval \(shellLiteral(command))
+        """
+        shell.arguments = ["-f", "-c", script]
         shell.standardInput = stdin
         shell.standardOutput = stdout
         shell.standardError = stderr
@@ -89,6 +116,11 @@ private final class ShellInvocation: @unchecked Sendable {
             throw ShellFailure("The command produced output that could not be read as UTF-8 text.")
         }
         return text
+    }
+
+    // POSIX single quotes keep the value literal until zsh is ready to evaluate it.
+    private func shellLiteral(_ value: String) -> String {
+        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     // Private, unlinked files avoid full-pipe deadlocks even if the command writes

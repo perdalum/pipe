@@ -4,7 +4,17 @@ import Foundation
 struct ShellRunnerTests {
     @MainActor
     static func main() async throws {
-        let runner = ShellRunner()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Pipe tests' " + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let config = directory.appendingPathComponent(".piperc")
+        let runner = ShellRunner(configurationURL: config)
+        // This is a standalone test process. A mistakenly interactive/login shell or one
+        // that reads the user's .zshenv will hit one of these synthetic startup files.
+        for name in [".zshenv", ".zprofile", ".zshrc", ".zlogin"] {
+            try "exit 93".write(to: directory.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        }
+        precondition(setenv("ZDOTDIR", directory.path, 1) == 0)
         func output(_ command: String, _ input: String = "") async throws -> String {
             try await withCheckedThrowingContinuation { continuation in
                 runner.run(command: command, input: input) { continuation.resume(with: $0) }
@@ -32,6 +42,34 @@ struct ShellRunnerTests {
         } catch {
             precondition(error.localizedDescription.contains("UTF-8"))
         }
+
+        expect(try await output(#"printf '%s|%s' "$0" "$#""#), "/bin/zsh|0")
+        let customTool = directory.appendingPathComponent("pipe-test-tool")
+        try "#!/bin/sh\nprintf custom-tool".write(to: customTool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: customTool.path)
+        try """
+        print 'setup chatter'
+        path=("${0:h}" $path)
+        read -r ignored || :
+        export PIPE_TEST_LABEL="from config"
+        function decorate { print -r -- "$PIPE_TEST_LABEL"; /bin/cat; }
+        alias format_selection=decorate
+        """.write(to: config, atomically: true, encoding: .utf8)
+        expect(try await output("pipe-test-tool"), "custom-tool")
+        expect(try await output("format_selection", "dalum's $HOME\n"), "from config\ndalum's $HOME\n")
+        expect(try await output(#"printf '%s|%s' "$0" "$#""#), "/bin/zsh|0")
+        expect(try await output("cat <<'EOF'\n$HOME 'quoted'\nEOF"), "$HOME 'quoted'\n")
+        try "alias format_selection='print edited'".write(to: config, atomically: true, encoding: .utf8)
+        expect(try await output("format_selection"), "edited\n")
+        try "print -ru2 -- broken-config; return 23".write(to: config, atomically: true, encoding: .utf8)
+        do {
+            _ = try await output("print should-never-run")
+            fatalError("Configuration failure was ignored")
+        } catch {
+            let diagnostic = error.localizedDescription
+            precondition(diagnostic.contains("23") && diagnostic.contains("broken-config") && diagnostic.contains(config.path))
+        }
+        try FileManager.default.removeItem(at: config)
 
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: marker) }
