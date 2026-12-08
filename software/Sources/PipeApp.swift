@@ -136,6 +136,7 @@ private final class CommandPanel: NSPanel {
 
 @MainActor
 final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private var executionStatus: ExecutionStatusPanel?
     private var heightBeforeLiveResize: CGFloat?
     private var window: NSWindow?
     private var session: CommandSession?
@@ -222,7 +223,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Focus may move while the source app responds to the Accessibility request.
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
             guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            execute(command)
+            execute(command, showStatus: true)
         } catch {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
             let alert = NSAlert(error: error)
@@ -260,12 +261,20 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         execute(command)
     }
 
-    private func execute(_ command: String) {
+    private func execute(_ command: String, showStatus: Bool = false) {
+        executionStatus?.dismiss()
+        let status = showStatus ? ExecutionStatusPanel() : nil
+        executionStatus = status
         let session = CommandSession(input: command)
         session.useSelectionAsCommand()
         self.session = session
-        session.close = { [weak self] in self?.session = nil }
+        // The background session closes only after the pasteboard accepts its result.
+        session.close = { [weak self] in
+            status?.copied()
+            self?.session = nil
+        }
         session.showFailure = { [weak self] in _ = self?.showCurrentCommand() }
+        status?.start()
         session.submit()
     }
 
@@ -299,6 +308,9 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @discardableResult
     private func showPrompt(_ session: CommandSession, from source: NSRunningApplication? = nil) -> CommandPanel {
+        // A failure or an explicit request to inspect the running command opens the prompt.
+        executionStatus?.dismiss()
+        executionStatus = nil
         session.showFailure = nil
         sourceApplication = source ?? NSWorkspace.shared.frontmostApplication
         self.session = session

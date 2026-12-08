@@ -31,7 +31,7 @@ Double-click **Pipe.app** in Finder to open Quick Command. If a prompt is alread
 
 ### Execute a selected command
 
-Select a command such as `date -I` and press **Control–Option–Command–R**. Pipe asks the frontmost app for its selected text through macOS Accessibility. One Accessibility grant covers all apps whose focused view supplies selected text. Successful runs copy the result to the clipboard without a confirmation dialog. When a text control reports an empty selection, the shortcut does nothing. The default uses the physical R position. Pipe shows the corresponding key for your keyboard layout in its shortcut settings.
+Select a command such as `date -I` and press **Control–Option–Command–R**. Pipe asks the frontmost app for its selected text through macOS Accessibility. One Accessibility grant covers all apps whose focused view supplies selected text. After half a second, a small “Running…” message appears if the command is still running. Once Pipe has copied the result, “Copied to clipboard” appears for two seconds. You can press ⌘V in the source app while the message is visible. When a text control reports an empty selection, the shortcut does nothing. The default uses the physical R position. Pipe shows the corresponding key for your keyboard layout in its shortcut settings.
 
 If Pipe reports that it cannot read the selection, the view may still expose it through Services. In those views, choose **Services → Pipe: Execute Selected Command**. This menu command is a restricted macOS Service, so macOS can ask you to confirm with **Run Service**.
 
@@ -104,6 +104,10 @@ swiftc -swift-version 6 software/Sources/ShellRunner.swift software/Tests/ShellR
 swiftc -swift-version 6 software/Sources/CommandHistory.swift software/Tests/CommandHistoryTests.swift \
   -o "$TMPDIR/pipe-history-tests"
 "$TMPDIR/pipe-history-tests"
+
+swiftc -swift-version 5 software/Sources/ExecutionStatusPanel.swift software/Tests/ExecutionStatusTests.swift \
+  -o "$TMPDIR/pipe-status-tests"
+"$TMPDIR/pipe-status-tests"
 
 swiftc -swift-version 5 software/Sources/{ExecuteSelectionShortcut,ServiceShortcutEditor,ShortcutSettings}.swift \
   software/Tests/ServiceShortcutTests.swift -o "$TMPDIR/pipe-shortcut-tests"
