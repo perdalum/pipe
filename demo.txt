@@ -1,0 +1,31 @@
+---
+title: THIS IS THE TITLE
+date: 2026-12-08
+---
+
+# part I
+
+The wind swept low across the heather-covered hills of western Jutland. In the small village of Lønborg, nestled between moors and forests, lived a girl named Maren. She was thirteen winters old and had never set foot beyond the churchyard wall. Her father, a stern tenant farmer, ruled their home with the quiet authority of necessity. Maren’s mother had died of fever when she was just five, and since then, Maren had run the household.
+
+Some names in another life could be Frodo, Sam, Merry, Pippin, Gandalf, Gimli, Legolas, Aragorn, Boromir.
+
+
+# STEM stuff
+
+Let's do a easy calculation:
+
+echo "2 + 2" | bc
+
+
+
+or some spreadsheet work
+a 12
+c 4
+b 32
+d 4
+
+or a bit more modern using Wolfram Language:
+
+wl "=[distance to the sun] / =[distance to the moon]"
+
+
