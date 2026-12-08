@@ -4,7 +4,7 @@ Pipe runs shell commands on selected text in Mac apps. It handles **⌃⌥⌘R**
 
 Select text in an editor, press **⌃⌥⌘L**, enter `sort | uniq`, and press Return. Paste the sorted, distinct lines with **⌘V**.
 
-[Build and install](#build-and-install) · [Shell configuration](#configure-pipes-shell) · [Changelog](ChangeLog)
+[Build and install](#build-and-install) · [Shell configuration](#configure-pipes-shell) · [Changelog](ChangeLog) · [MIT License](LICENSE)
 
 | Shortcut | Command | Example |
 | --- | --- | --- |

@@ -1,5 +1,7 @@
 Unreleased
 
+- License Pipe under the MIT License.
+
 - Give Pipe a macOS app icon inspired by the tobacco pipe in Magritte’s *La Trahison des images*.
 
 - Press ⌘U in the Pipe prompt to load the selection as an editable command.
