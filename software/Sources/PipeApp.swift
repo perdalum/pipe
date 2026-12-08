@@ -136,6 +136,7 @@ private final class CommandPanel: NSPanel {
 
 @MainActor
 final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private var heightBeforeLiveResize: CGFloat?
     private var window: NSWindow?
     private var session: CommandSession?
     private var sourceApplication: NSRunningApplication?
@@ -301,7 +302,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         session.showFailure = nil
         sourceApplication = source ?? NSWorkspace.shared.frontmostApplication
         self.session = session
-        let window = CommandPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel],
+        let window = CommandPanel(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
         window.commandSession = session
         window.isFloatingPanel = true
@@ -319,7 +320,22 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return window
     }
 
+    func windowWillStartLiveResize(_ notification: Notification) {
+        guard let window, let session, !session.usesCustomHeight else { return }
+        // Relax the automatic output height so the first drag can also shrink the panel.
+        heightBeforeLiveResize = window.frame.height
+        session.usesCustomHeight = true
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        if let heightBeforeLiveResize, let window, window.frame.height == heightBeforeLiveResize {
+            session?.usesCustomHeight = false
+        }
+        heightBeforeLiveResize = nil
+    }
+
     func windowWillClose(_ notification: Notification) {
+        heightBeforeLiveResize = nil
         if let window, NSApp.modalWindow === window { NSApp.stopModal() }
         let returnToApp = session?.returnsToSourceOnClose == true ? sourceApplication : nil
         session?.dismiss()

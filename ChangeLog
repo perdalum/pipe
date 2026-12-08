@@ -1,5 +1,7 @@
 Unreleased
 
+- Drag the edges or corners of the Pipe window to resize Quick Command and Preview. The output expands with the window.
+
 - Show the full result in a scrollable text area in Quick Command and Preview. In Quick Command, ⌘Return copies the whole result from the last run.
 
 - Complete home-relative and absolute paths with Tab in every command prompt. A second Tab lists ambiguous matches.

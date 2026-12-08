@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor
 final class CommandSession: ObservableObject {
+    @Published var usesCustomHeight = false
     @Published var pathMatches: [String] = []
     @Published var showingShortcuts = false
     @Published var fieldText = "" {
@@ -180,8 +181,7 @@ struct CommandPrompt: View {
             }
         }
         .padding(18)
-        .frame(width: 570)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minWidth: 570, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: session.searching) { _, _ in editing = true }
         .onChange(of: session.running) { _, running in if !running { editing = true } }
     }
@@ -263,8 +263,8 @@ struct CommandPrompt: View {
                 } else {
                     ResultTextView(text: preview.text)
                         .id(preview.id)
-                        .frame(height: CGFloat(preview.visibleLines) * 18 + 32)
-                        .frame(maxWidth: .infinity)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: session.usesCustomHeight ? 50 : CGFloat(preview.visibleLines) * 18 + 32,
+                               maxHeight: .infinity)
                 }
             }
         }
