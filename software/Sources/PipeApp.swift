@@ -33,6 +33,14 @@ private final class CommandPanel: NSPanel {
             super.sendEvent(event)
             return
         }
+        if session.searching {
+            switch event.specialKey {
+            case .upArrow: session.moveMatch(by: -1)
+            case .downArrow: session.moveMatch(by: 1)
+            default: super.sendEvent(event)
+            }
+            return
+        }
         let recalled: String?
         switch event.specialKey {
         case .upArrow: recalled = session.history.older(from: editor.string)

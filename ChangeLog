@@ -1,5 +1,7 @@
 Unreleased
 
+- Find a saved command with ⌘F in Pipe. Search by a case-insensitive text fragment, browse matches with the arrow keys, and recall one for editing.
+
 - Recall commands with ↑ and ↓, edit them, and run them on the current selection. Pipe saves the 100 most recent distinct submissions locally.
 
 - Fix keyboard focus after Run and Copy so ⌘V pastes into the source editor as soon as the prompt closes.

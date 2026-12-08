@@ -18,6 +18,8 @@ Pipe is a native macOS Services app for running selected text through a shell co
 
 In the command field, ↑ recalls older commands and ↓ moves forward. Moving past the newest command restores the draft you were typing. You can edit a recalled command and press Return to run it on the current selection. Pipe keeps the 100 most recent distinct commands you submitted, including commands that failed, in its local preferences. Browsing and cancelling leave the saved history intact.
 
+To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
+
 The command runs in noninteractive `/bin/zsh -f` with the app’s environment. Use the full path for a tool outside that PATH. The selected text goes to standard input. On exit status zero, Pipe copies the command’s UTF-8 standard output, including any trailing newline. A nonzero exit shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command. The source document is only edited if you paste into it. Undo for that paste belongs to the source app.
 
 ### Build and install
