@@ -41,6 +41,8 @@ Insertion uses the editor’s native text replacement. An existing editable sele
 
 ### Work in the command prompt
 
+In the command field or Quick Command, press **Tab** to complete a path beginning with `~/` or `/`. For example, `cp ~/Dow` becomes `cp ~/Downloads/` when Downloads is the only match. With several matches, Tab fills their common prefix. Press Tab again to see the names below the field, then type more of the name to narrow the match. Pipe escapes spaces and shell punctuation as it inserts them. Outside a supported path, Tab moves focus as usual.
+
 In the command field, ↑ recalls older commands and ↓ moves forward. Moving past the newest command restores the draft you were typing. You can edit a recalled command and press Return to run it on the current selection. Pipe keeps the 100 most recent distinct commands you submitted, including commands that failed, in its local preferences. Browsing and cancelling leave the saved history intact.
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
@@ -91,6 +93,10 @@ In **System Settings → Privacy & Security → Accessibility**, enable **Pipe**
 ### Test
 
 ```sh
+swiftc -swift-version 6 software/Sources/PathCompletion.swift software/Tests/PathCompletionTests.swift \
+  -o "$TMPDIR/pipe-path-tests"
+"$TMPDIR/pipe-path-tests"
+
 swiftc -swift-version 6 software/Sources/ShellRunner.swift software/Tests/ShellRunnerTests.swift \
   -o "$TMPDIR/pipe-runner-tests"
 "$TMPDIR/pipe-runner-tests"

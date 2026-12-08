@@ -23,6 +23,57 @@ enum PipeApp {
 // This panel borrows keyboard focus while the source app stays active.
 private final class CommandPanel: NSPanel {
     weak var commandSession: CommandSession?
+    private var completionTask: Task<Void, Never>?
+    private var lastTab: (text: String, caret: Int)?
+    private var showMatches = false
+
+    private func resetCompletion() {
+        completionTask?.cancel()
+        completionTask = nil
+        lastTab = nil
+        showMatches = false
+        if commandSession?.pathMatches.isEmpty == false { commandSession?.pathMatches = [] }
+    }
+
+    private func completePath(in editor: NSTextView, session: CommandSession) -> Bool {
+        let text = editor.string
+        let selection = editor.selectedRange()
+        guard selection.length == 0, let cursor = Range(selection, in: text)?.lowerBound,
+              let path = PathCompletion(beforeCaret: text[..<cursor]) else { return false }
+
+        if lastTab?.text == text && lastTab?.caret == selection.location {
+            showMatches = true
+            if completionTask != nil { return true }
+        } else {
+            resetCompletion()
+        }
+        lastTab = (text, selection.location)
+        // A mounted directory may be slow. Only apply the result to the original draft and caret.
+        completionTask = Task { [weak self, weak editor, weak session] in
+            let result = await Task.detached(priority: .userInitiated) { path.lookup() }.value
+            guard !Task.isCancelled, let self else { return }
+            self.completionTask = nil
+            guard let editor, let session, self.firstResponder === editor, self.isVisible,
+                  !session.searching, !session.running, !session.showingShortcuts,
+                  editor.string == text, editor.selectedRange() == selection else { self.resetCompletion(); return }
+            guard let result else { self.resetCompletion(); NSSound.beep(); return }
+            if !result.insertion.isEmpty {
+                // Consume an existing continuation at the caret (e.g. Dow|nloads/).
+                let following = text[cursor...]
+                let overlap = zip(result.insertion, following).prefix { $0 == $1 }.count
+                let end = text.index(cursor, offsetBy: overlap)
+                editor.insertText(result.insertion, replacementRange: NSRange(cursor..<end, in: text))
+            }
+            if result.matches.count > 1 {
+                self.lastTab = (editor.string, editor.selectedRange().location)
+                if self.showMatches { session.pathMatches = result.matches }
+            } else {
+                self.resetCompletion()
+            }
+        }
+        return true
+    }
+
     override var canBecomeKey: Bool { true }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -44,6 +95,9 @@ private final class CommandPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        let plainTab = event.type == .keyDown && event.charactersIgnoringModifiers == "\t"
+            && event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty
+        if (event.type == .keyDown && !plainTab) || event.type == .leftMouseDown { resetCompletion() }
         // The native field editor handles arrow keys before the SwiftUI view sees them.
         // Leave selection shortcuts and input-method composition to the editor.
         guard event.type == .keyDown,
@@ -60,6 +114,10 @@ private final class CommandPanel: NSPanel {
             default: super.sendEvent(event)
             }
             return
+        }
+        if plainTab {
+            if completePath(in: editor, session: session) { return }
+            resetCompletion()
         }
         let recalled: String?
         switch event.specialKey {

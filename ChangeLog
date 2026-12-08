@@ -1,5 +1,7 @@
 Unreleased
 
+- Complete home-relative and absolute paths with Tab in every command prompt. A second Tab lists ambiguous matches.
+
 1.0.0 · 2026-12-08
 
 - Open Pipe from Finder to use Quick Command or bring an existing prompt forward.

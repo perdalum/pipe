@@ -3,9 +3,11 @@ import SwiftUI
 
 @MainActor
 final class CommandSession: ObservableObject {
+    @Published var pathMatches: [String] = []
     @Published var showingShortcuts = false
     @Published var fieldText = "" {
         didSet {
+            if fieldText != oldValue, !pathMatches.isEmpty { pathMatches = [] }
             // Return can commit the same text again. Keep the chosen match in that case.
             if searching, fieldText != oldValue { matchIndex = 0 }
         }
@@ -188,7 +190,7 @@ struct CommandPrompt: View {
             .focused($editing)
             .onAppear { DispatchQueue.main.async { editing = true } }
             .onDisappear { editing = false }
-            .help(session.searching ? "Use ↑ and ↓ to browse matches." : "Use ⌘F to search or ↑ and ↓ to browse history.")
+            .help(session.searching ? "Use ↑ and ↓ to browse matches." : "Use Tab to complete paths, ⌘F to search, or ↑ and ↓ to browse history.")
             .disabled(session.activeAction == .run)
             .onSubmit {
                 if session.searching { session.acceptMatch() } else { session.submit() }
@@ -196,6 +198,17 @@ struct CommandPrompt: View {
         if session.searching {
             historySearch
         } else {
+            if !session.pathMatches.isEmpty {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(session.pathMatches, id: \.self) { name in
+                            Text(verbatim: name).font(.system(.body, design: .monospaced))
+                        }
+                    }
+                }
+                .frame(height: CGFloat(min(session.pathMatches.count, 6)) * 20)
+                .accessibilityLabel("Matching paths")
+            }
             HStack {
                 if session.canUseSelectionAsCommand {
                     Button("Use Selection as Command (⌘U)") {
