@@ -9,6 +9,12 @@ import AppKit
         session.history = CommandHistory(defaults: defaults)
         session.close = { fatalError("Quick Command closed the prompt") }
         let clipboard = NSPasteboard.general.changeCount
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        let before = board.changeCount
+        session.copyDisplayedResult(to: board)
+        precondition(board.changeCount == before)
         session.fieldText = "date"
         session.submit()
         while session.running { try await Task.sleep(for: .milliseconds(10)) }
@@ -18,11 +24,33 @@ import AppKit
         session.submit()
         while session.running { try await Task.sleep(for: .milliseconds(10)) }
         precondition(session.lastPreview?.output.text == "")
+        session.copyDisplayedResult(to: board)
+        precondition(board.changeCount == before)
         session.fieldText = "print -u2 quick-error; exit 7"
         session.submit()
         while session.running { try await Task.sleep(for: .milliseconds(10)) }
         precondition(session.diagnostic?.contains("quick-error") == true && session.lastPreview == nil)
+        session.copyDisplayedResult(to: board)
+        precondition(board.changeCount == before)
+
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: marker) }
+        let path = marker.path.replacingOccurrences(of: "'", with: "'\\''")
+        session.fieldText = "print run >> '\(path)'; for n in {1..12}; do print -r -- \" $n\"; done"
+        session.submit()
+        session.copyDisplayedResult(to: board)
+        precondition(board.changeCount == before)
+        while session.running { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(session.lastPreview?.output.truncated == true)
+        session.fieldText += "; print edited"
+        var closed = false
+        session.close = { closed = true }
+        session.copyDisplayedResult(to: board)
+        let visible = (1...10).map { " \($0)\n" }.joined()
+        precondition(board.string(forType: .string) == visible && closed && session.returnsToSourceOnClose)
+        let runs = try String(contentsOf: marker, encoding: .utf8)
+        precondition(runs == "run\n")
         precondition(clipboard == NSPasteboard.general.changeCount)
-        print("Quick Command displayed date, delivered empty stdin and preserved clipboard on success and failure.")
+        print("Quick Command display, single execution, exact result copy, and close checks passed.")
     }
 }

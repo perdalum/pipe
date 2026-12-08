@@ -27,7 +27,7 @@ Filter and insertion use the source app’s Services support. Pipe updates their
 
 ### Quick Command
 
-Press **⌃⌥⌘Space** even when the frontmost app has no text field. Type `date`, `pwd`, or a command from your `~/.piperc` and press **Return** to see its output in the prompt. Each run gets empty standard input. Pipe shows up to ten lines and keeps your clipboard intact. You can edit and run again, recall a command with ↑, or press Escape to close. Quick Command works without Accessibility access.
+Press **⌃⌥⌘Space** even when the frontmost app has no text field. Type `date`, `pwd`, or a command from your `~/.piperc` and press **Return** to see its output in the prompt. Each run gets empty standard input. Pipe shows up to ten lines. **⌘Return** (or **Copy Result**) copies the displayed output and closes Pipe, returning you to the app where you opened it. This copies the last visible result even if you have edited the command since running it. Plain Return runs the command again. You can edit and run again, recall a command with ↑, or press Escape to close. Quick Command works without Accessibility access.
 
 ### Execute a selected command
 

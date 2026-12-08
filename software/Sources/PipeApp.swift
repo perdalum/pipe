@@ -31,7 +31,8 @@ private final class CommandPanel: NSPanel {
            let session = commandSession, !session.showingShortcuts, !session.searching {
             switch event.charactersIgnoringModifiers {
             case "\r", "\u{3}":
-                session.submit(.preview)
+                if session.isQuickCommand { session.copyDisplayedResult() }
+                else { session.submit(.preview) }
                 return true
             case "," where !session.running:
                 session.editConfiguration()
@@ -84,9 +85,9 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self?.runFrontmostSelection(in: app)
     }
 
-    private lazy var quickShortcut = ExecuteSelectionShortcut(kind: .quick) { [weak self] _ in
+    private lazy var quickShortcut = ExecuteSelectionShortcut(kind: .quick) { [weak self] source in
         guard let self, !self.showCurrentCommand() else { return }
-        self.showPrompt(CommandSession(input: "", isQuickCommand: true))
+        self.showPrompt(CommandSession(input: "", isQuickCommand: true), from: source)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -216,9 +217,9 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @discardableResult
-    private func showPrompt(_ session: CommandSession) -> CommandPanel {
+    private func showPrompt(_ session: CommandSession, from source: NSRunningApplication? = nil) -> CommandPanel {
         session.showFailure = nil
-        sourceApplication = NSWorkspace.shared.frontmostApplication
+        sourceApplication = source ?? NSWorkspace.shared.frontmostApplication
         self.session = session
         let window = CommandPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
@@ -240,8 +241,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         if let window, NSApp.modalWindow === window { NSApp.stopModal() }
-        // Opening .piperc can make the editor active while the original selection stays put.
-        let returnToApp = session?.openedEditor == true ? sourceApplication : nil
+        let returnToApp = session?.returnsToSourceOnClose == true ? sourceApplication : nil
         session?.dismiss()
         sourceApplication = nil
         session = nil

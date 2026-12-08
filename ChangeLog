@@ -1,5 +1,7 @@
 Unreleased
 
+- In Quick Command, press ⌘Return to copy the displayed result and return to the previous app without running the command again.
+
 - Edit the filter, insert, execute and quick-command shortcuts inside Pipe.
 - Open Quick Command from any app with ⌃⌥⌘Space. Return runs the command and shows its output in Pipe, preserving the clipboard.
 

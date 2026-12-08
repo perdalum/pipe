@@ -16,9 +16,15 @@ final class CommandSession: ObservableObject {
     var running: Bool { activeAction != nil }
     @Published private(set) var lastPreview: (command: String, output: OutputPreview)?
     @Published private(set) var diagnostic: String?
-    private(set) var openedEditor = false
+    private(set) var returnsToSourceOnClose = false
     private(set) var didInsert = false
     let isQuickCommand: Bool
+    var displayedResultToCopy: String? {
+        guard isQuickCommand, !running, !searching, !showingShortcuts, !dismissed,
+              let text = lastPreview?.output.text, !text.isEmpty else { return nil }
+        return text
+    }
+
     var isInserting: Bool { insertionPasteboard != nil }
     @Published private var searchDraft: String?
     var searching: Bool { searchDraft != nil }
@@ -78,7 +84,7 @@ final class CommandSession: ObservableObject {
         Task {
             do {
                 try await ConfigurationEditor.open(runner.configurationURL)
-                openedEditor = true
+                returnsToSourceOnClose = true
             } catch {
                 diagnostic = "Could not open .piperc. " + error.localizedDescription
             }
@@ -103,7 +109,7 @@ final class CommandSession: ObservableObject {
             case .success(.preview(let preview)):
                 lastPreview = (command, preview)
             case .success(.text(let text)):
-                deliver(text)
+                deliver(text, to: insertionPasteboard ?? .general)
             case .failure(let error):
                 lastPreview = nil
                 reportRunFailure(error.localizedDescription)
@@ -123,7 +129,12 @@ final class CommandSession: ObservableObject {
         showFailure?()
     }
 
-    private func deliver(_ output: String) {
+    func copyDisplayedResult(to clipboard: NSPasteboard = .general) {
+        guard let text = displayedResultToCopy else { return }
+        deliver(text, to: clipboard)
+    }
+
+    private func deliver(_ output: String, to board: NSPasteboard) {
         var text = output
         if isInserting {
             // Inline commands such as date usually end their output with one line break.
@@ -133,13 +144,13 @@ final class CommandSession: ObservableObject {
                 return
             }
         }
-        let board = insertionPasteboard ?? NSPasteboard.general
         board.clearContents()
         guard board.setString(text, forType: .string) else {
             reportRunFailure(isInserting ? "macOS could not return the text for insertion."
                                          : "The command finished, but macOS could not copy the result.")
             return
         }
+        if isQuickCommand { returnsToSourceOnClose = true }
         didInsert = isInserting
         close()
     }
@@ -226,6 +237,13 @@ struct CommandPrompt: View {
                     Spacer()
                     if preview.output.truncated {
                         Text("More output omitted").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if session.isQuickCommand {
+                        Button("Copy Result") { session.copyDisplayedResult() }
+                            .keyboardShortcut(.return, modifiers: .command)
+                            .controlSize(.small)
+                            .help("Copy the displayed output and return to the previous app (⌘Return)")
+                            .disabled(session.displayedResultToCopy == nil)
                     }
                 }
                 if preview.output.text.isEmpty {
