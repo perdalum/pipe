@@ -1,5 +1,7 @@
 Unreleased
 
+- Run selection and insertion commands in the saved document’s folder when available. Quick Command and sources without a local file start in the home directory.
+
 - Show a temporary status message for the execute-selection shortcut. It confirms the clipboard write and leaves keyboard focus in the source app.
 
 - Drag the edges or corners of the Pipe window to resize Quick Command and Preview. The output expands with the window.

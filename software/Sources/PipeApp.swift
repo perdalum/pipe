@@ -219,11 +219,11 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard !showCurrentCommand(), requestAccessibilityIfNeeded() else { return }
         let pid = app.processIdentifier
         do {
-            let command = try SelectedCommandText.read(from: pid)
+            let selection = try SelectedCommandText.read(from: pid)
             // Focus may move while the source app responds to the Accessibility request.
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
-            guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            execute(command, showStatus: true)
+            guard !selection.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            execute(selection.text, documentURL: selection.documentURL, showStatus: true)
         } catch {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
             let alert = NSAlert(error: error)
@@ -243,7 +243,8 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             error.pointee = "Select plain text and invoke Pipe again."
             return
         }
-        showPrompt(CommandSession(input: input))
+        let runner = ShellRunner(documentURL: SelectedCommandText.frontmostDocumentURL())
+        showPrompt(CommandSession(input: input, runner: runner))
     }
 
     @objc(executeSelectedCommand:userData:error:)
@@ -258,14 +259,14 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             error.pointee = "Select a shell command and invoke Pipe again."
             return
         }
-        execute(command)
+        execute(command, documentURL: SelectedCommandText.frontmostDocumentURL())
     }
 
-    private func execute(_ command: String, showStatus: Bool = false) {
+    private func execute(_ command: String, documentURL: URL?, showStatus: Bool = false) {
         executionStatus?.dismiss()
         let status = showStatus ? ExecutionStatusPanel() : nil
         executionStatus = status
-        let session = CommandSession(input: command)
+        let session = CommandSession(input: command, runner: ShellRunner(documentURL: documentURL))
         session.useSelectionAsCommand()
         self.session = session
         // The background session closes only after the pasteboard accepts its result.
@@ -293,7 +294,8 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             error.pointee = "Finish or cancel the open Pipe command first."
             return
         }
-        let session = CommandSession(input: "", insertionPasteboard: board)
+        let runner = ShellRunner(documentURL: SelectedCommandText.frontmostDocumentURL())
+        let session = CommandSession(input: "", insertionPasteboard: board, runner: runner)
         let panel = showPrompt(session)
         // A return-valued Service must finish writing before its callback returns.
         // End the modal session shortly before the 15-minute timeout in Info.plist.

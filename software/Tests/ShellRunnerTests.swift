@@ -15,9 +15,9 @@ struct ShellRunnerTests {
             try "exit 93".write(to: directory.appendingPathComponent(name), atomically: true, encoding: .utf8)
         }
         precondition(setenv("ZDOTDIR", directory.path, 1) == 0)
-        func output(_ command: String, _ input: String = "") async throws -> String {
+        func output(_ command: String, _ input: String = "", using source: ShellRunner? = nil) async throws -> String {
             try await withCheckedThrowingContinuation { continuation in
-                runner.run(command: command, input: input) { continuation.resume(with: $0) }
+                (source ?? runner).run(command: command, input: input) { continuation.resume(with: $0) }
             }
         }
         func expect(_ actual: String, _ expected: String) {
@@ -27,9 +27,22 @@ struct ShellRunnerTests {
         precondition(FileManager.default.changeCurrentDirectoryPath(directory.path))
         let home = FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path
         expect(try await output("pwd -P"), home)
+        let folder = directory.appendingPathComponent("folder #1")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let document = folder.appendingPathComponent("source %20.md")
+        try Data("sibling".utf8).write(to: document)
+        let fromDocument = ShellRunner(configurationURL: config, documentURL: document)
+        expect(try await output("cat 'source %20.md'", using: fromDocument), "sibling")
+        for unavailable in [URL(string: "https://example.invalid/page")!,
+                            URL(string: "file://unavailable.invalid/etc/hosts")!, folder] {
+            expect(try await output("pwd -P", using: ShellRunner(configurationURL: config, documentURL: unavailable)), home)
+        }
         try #"builtin cd -- "${0:h}""#.write(to: config, atomically: true, encoding: .utf8)
         expect(try await output("[[ -f .piperc && -f .zlogin ]] && print config-directory"), "config-directory")
+        expect(try await output("[[ -f .piperc ]] && print config-override", using: fromDocument), "config-override")
+        try FileManager.default.removeItem(at: document)
         try FileManager.default.removeItem(at: config)
+        expect(try await output("pwd -P", using: fromDocument), home)
 
         expect(try await output("grep dalum | wc -l", "dalum\nodense\ndalum igen"), "       2")
         expect(try await output("grep dalum | wc -l", "Dalum"), "       0")

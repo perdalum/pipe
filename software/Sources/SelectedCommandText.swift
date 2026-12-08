@@ -21,7 +21,7 @@ enum SelectedCommandText {
     }
 
     @MainActor
-    static func read(from pid: pid_t) throws -> String {
+    static func read(from pid: pid_t) throws -> (text: String, documentURL: URL?) {
         guard pid > 0 else { throw ReadError.unavailable }
         let application = AXUIElementCreateApplication(pid)
         guard let focused = element(kAXFocusedUIElementAttribute, of: application) else {
@@ -35,12 +35,36 @@ enum SelectedCommandText {
                 sawEmptySelection = true
                 continue
             }
+            let window = element(kAXWindowAttribute, of: focused) ?? element(kAXFocusedWindowAttribute, of: application)
+            let url = documentURL(of: window)
             guard let current = element(kAXFocusedUIElementAttribute, of: application),
                   CFEqual(current, focused) else { throw ReadError.focusChanged }
-            return text
+            return (text, url)
         }
-        if sawEmptySelection { return "" }
+        if sawEmptySelection { return ("", nil) }
         throw ReadError.unavailable
+    }
+
+    // Services supply text on a pasteboard. Capture the source window before showing Pipe.
+    @MainActor
+    static func frontmostDocumentURL() -> URL? {
+        guard AXIsProcessTrusted(), let source = NSWorkspace.shared.frontmostApplication,
+              source.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+        let app = AXUIElementCreateApplication(source.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, 0.3)
+        let url = documentURL(of: element(kAXFocusedWindowAttribute, of: app))
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier else { return nil }
+        return url
+    }
+
+    private static func documentURL(of window: AXUIElement?) -> URL? {
+        guard let window else { return nil }
+        AXUIElementSetMessagingTimeout(window, 0.3)
+        // The window represents the document. An embedded web view may instead point at the editor's own HTML.
+        let value = attribute(kAXDocumentAttribute, of: window)
+        if let url = value as? URL { return url }
+        guard let string = value as? String else { return nil }
+        return URL(string: string)
     }
 
     // The frontmost app supplies the focused element, even when a WebKit helper

@@ -4,9 +4,12 @@ import Foundation
 @MainActor
 final class ShellRunner {
     let configurationURL: URL
+    private let documentURL: URL?
     private var active: ShellInvocation?
 
-    init(configurationURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".piperc")) {
+    init(configurationURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".piperc"),
+         documentURL: URL? = nil) {
+        self.documentURL = documentURL
         self.configurationURL = configurationURL
     }
 
@@ -16,10 +19,11 @@ final class ShellRunner {
             return
         }
         let invocation = ShellInvocation(configurationURL: configurationURL)
+        let documentURL = self.documentURL
         active = invocation
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try invocation.execute(command: command, input: input) }
+                Result { try invocation.execute(command: command, input: input, documentURL: documentURL) }
             }.value
             active = nil
             completion(invocation.isCancelled ? .failure(CancellationError()) : result)
@@ -64,7 +68,7 @@ private final class ShellInvocation: @unchecked Sendable {
         }
     }
 
-    func execute(command: String, input: String) throws -> String {
+    func execute(command: String, input: String, documentURL: URL?) throws -> String {
         if isCancelled { throw CancellationError() }
         let stdin = try temporaryFile()
         let stdout = try temporaryFile()
@@ -77,7 +81,7 @@ private final class ShellInvocation: @unchecked Sendable {
         try stdin.seek(toOffset: 0)
 
         let shell = Process()
-        shell.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        shell.currentDirectoryURL = workingDirectory(for: documentURL)
         shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // A second parse after sourcing makes aliases available on the very first
         // command. Keep the selection on stdin and leave zsh's $0 and $@ alone.
@@ -127,6 +131,19 @@ private final class ShellInvocation: @unchecked Sendable {
         // Swift treats CRLF as a single Character.
         if !preserve, let last = text.last, last == "\n" || last == "\r\n" { return String(text.dropLast()) }
         return text
+    }
+
+    // Validate on the worker for each run: a file or volume can disappear while the prompt is open.
+    private func workingDirectory(for document: URL?) -> URL {
+        let files = FileManager.default
+        guard let document, document.isFileURL,
+              (document.host ?? "").isEmpty || document.host?.lowercased() == "localhost",
+              document.path.hasPrefix("/"), !document.path.utf8.contains(0) else { return files.homeDirectoryForCurrentUser }
+        var isDirectory: ObjCBool = false
+        let parent = document.deletingLastPathComponent()
+        guard files.fileExists(atPath: document.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue, files.isExecutableFile(atPath: parent.path) else { return files.homeDirectoryForCurrentUser }
+        return parent
     }
 
     // POSIX single quotes keep the value literal until zsh is ready to evaluate it.
