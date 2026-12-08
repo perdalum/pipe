@@ -23,6 +23,23 @@ private final class CommandPanel: NSPanel {
     weak var commandSession: CommandSession?
     override var canBecomeKey: Bool { true }
 
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // Route prompt shortcuts before the field editor interprets Return as Run and Copy.
+        if event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
+           let session = commandSession, !session.searching {
+            switch event.charactersIgnoringModifiers {
+            case "\r", "\u{3}":
+                session.submit(.preview)
+                return true
+            case "," where !session.running:
+                session.editConfiguration()
+                return true
+            default: break
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     override func sendEvent(_ event: NSEvent) {
         // The native field editor handles arrow keys before the SwiftUI view sees them.
         // Leave selection shortcuts and input-method composition to the editor.
@@ -60,6 +77,7 @@ private final class CommandPanel: NSPanel {
 final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow?
     private var session: CommandSession?
+    private var sourceApplication: NSRunningApplication?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let main = NSMenu()
@@ -95,6 +113,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         let session = CommandSession(input: input)
+        sourceApplication = NSWorkspace.shared.frontmostApplication
         self.session = session
         let window = CommandPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
@@ -114,13 +133,18 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        // Opening .piperc can make the editor active while the original selection stays put.
+        let returnToApp = session?.openedEditor == true ? sourceApplication : nil
         session?.dismiss()
+        sourceApplication = nil
         session = nil
         window = nil
         // A window can still be activated explicitly. Hiding after AppKit has
         // finished closing it returns that activation to the previous app.
         DispatchQueue.main.async { [weak self] in
-            if self?.session == nil, NSApp.isActive { NSApp.hide(nil) }
+            guard self?.session == nil else { return }
+            if NSApp.isActive { NSApp.hide(nil) }
+            if let returnToApp, !returnToApp.isActive { returnToApp.activate(options: []) }
         }
     }
 }

@@ -22,9 +22,13 @@ To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches
 
 Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. The selected text goes to standard input. On exit status zero, Pipe copies the command’s UTF-8 standard output, including any trailing newline. A nonzero exit shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command. The source document is only edited if you paste into it. Undo for that paste belongs to the source app.
 
+Choose **Preview** or press **⌘Return** to run the command on the selection and inspect the first ten lines below the field. The prompt stays open so you can edit the command and preview it again. Pipe limits the displayed sample to 16 KiB for very long lines. A preview executes the whole command, including any side effects. **Run and Copy** (Return) runs the current command again and copies its full output.
+
 ### Configure Pipe’s shell
 
 Run `./software/install-piperc.zsh` once from a terminal with the PATH you want. It creates `~/.piperc` and preserves an existing copy. The file puts the captured directories ahead of the PATH inherited by Pipe and removes duplicates. Edit that list when your tool directories change. Pipe skips your personal `.zprofile`, `.zshrc`, and `.zshenv`.
+
+Choose **Edit .piperc…** (⌘,) in the prompt to open the configuration in your Mac’s default plain-text editor. Pipe creates an empty file if needed. Your draft stays in the prompt. Save your changes and preview or run the command again to use them.
 
 Define ordinary zsh aliases and functions in `~/.piperc`. The starter file includes `words` to count words and `upper` to convert text to uppercase. Both work in pipelines, such as `upper | sort`. Pipe rereads the file for every submitted command.
 
@@ -59,3 +63,5 @@ On 7 December 2026 the runner tests passed on macOS 27.2.1. In a separate hands-
 For a focus regression check, select a word in Typora, run `tr '[:lower:]' '[:upper:]'` with Return, and press ⌘V as soon as the prompt closes. The uppercase word should replace the selection, and ⌘Z should restore it. Repeat in a Mail draft using the **Run and Copy** button. Keep the mouse away from the editor between running the filter and pasting.
 
 On 8 December 2026, the installed app ran `upper | rg -o '[A-Z]+' | words` on “blue moon rising” in Typora. Pasting produced `3`. This exercised a function and an alias from `~/.piperc` together with Homebrew’s `rg`.
+
+On 8 December 2026, an offscreen AppKit check sent ⌘Return to Pipe’s panel. The panel expanded to show ten of thirteen lines. Adding `| tail -n 2` and previewing again showed the final two lines from the same input. A failing preview displayed its diagnostic, and the clipboard stayed intact throughout. ⌘, opened the existing configuration in TextEdit. The Mac was locked during this check, so the new shortcuts still need a hands-on pass from Typora or Mail.

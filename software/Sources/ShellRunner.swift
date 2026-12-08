@@ -1,9 +1,56 @@
 import Darwin
 import Foundation
 
+struct OutputPreview: Sendable {
+    let text: String
+    let truncated: Bool
+
+    // A command may produce one very long line. Bound both the read and the UI text.
+    static let byteLimit = 16 * 1024
+
+    fileprivate static func read(from file: FileHandle) throws -> OutputPreview {
+        let size = try file.seekToEnd()
+        try file.seek(toOffset: 0)
+        let limit = Int(min(size, UInt64(byteLimit)))
+        var bytes = Data()
+        var lines = 0
+        while bytes.count < limit && lines < 10 {
+            let count = min(1024, limit - bytes.count)
+            guard let chunk = try file.read(upToCount: count), !chunk.isEmpty else { break }
+            var end = chunk.endIndex
+            // LF ends both LF and CRLF lines. Keep their original terminators.
+            for index in chunk.indices where chunk[index] == 0x0a {
+                lines += 1
+                if lines == 10 {
+                    end = chunk.index(after: index)
+                    break
+                }
+            }
+            bytes.append(contentsOf: chunk[..<end])
+        }
+        let truncated = UInt64(bytes.count) < size
+        if let text = String(data: bytes, encoding: .utf8) {
+            return OutputPreview(text: text, truncated: truncated)
+        }
+
+        // If the byte cap bisects a UTF-8 scalar, finish validating just that scalar
+        // and omit it. Malformed bytes within the preview still produce an error.
+        if truncated && bytes.count == byteLimit {
+            for _ in 0..<3 {
+                guard let next = try file.read(upToCount: 1), !next.isEmpty else { break }
+                bytes.append(next)
+                if let complete = String(data: bytes, encoding: .utf8) {
+                    return OutputPreview(text: String(complete.unicodeScalars.dropLast()), truncated: true)
+                }
+            }
+        }
+        throw ShellFailure.invalidUTF8
+    }
+}
+
 @MainActor
 final class ShellRunner {
-    private let configurationURL: URL
+    let configurationURL: URL
     private var active: ShellInvocation?
 
     init(configurationURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".piperc")) {
@@ -11,6 +58,22 @@ final class ShellRunner {
     }
 
     func run(command: String, input: String, completion: @escaping (Result<String, Error>) -> Void) {
+        execute(command: command, input: input, read: { file in
+            let data = try file.readToEnd() ?? Data()
+            guard let text = String(data: data, encoding: .utf8) else { throw ShellFailure.invalidUTF8 }
+            return text
+        }, completion: completion)
+    }
+
+    func preview(command: String, input: String, completion: @escaping (Result<OutputPreview, Error>) -> Void) {
+        execute(command: command, input: input, read: { try OutputPreview.read(from: $0) }, completion: completion)
+    }
+
+    private func execute<Output: Sendable>(
+        command: String, input: String,
+        read: @escaping @Sendable (FileHandle) throws -> Output,
+        completion: @escaping (Result<Output, Error>) -> Void
+    ) {
         guard active == nil else {
             completion(.failure(ShellFailure("A command is already running.")))
             return
@@ -19,7 +82,7 @@ final class ShellRunner {
         active = invocation
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try invocation.execute(command: command, input: input) }
+                Result { try read(invocation.execute(command: command, input: input)) }
             }.value
             active = nil
             completion(invocation.isCancelled ? .failure(CancellationError()) : result)
@@ -32,6 +95,7 @@ final class ShellRunner {
 }
 
 private struct ShellFailure: LocalizedError {
+    static let invalidUTF8 = ShellFailure("The command produced output that could not be read as UTF-8 text.")
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
 }
@@ -63,7 +127,7 @@ private final class ShellInvocation: @unchecked Sendable {
         }
     }
 
-    func execute(command: String, input: String) throws -> String {
+    func execute(command: String, input: String) throws -> FileHandle {
         if isCancelled { throw CancellationError() }
         let stdin = try temporaryFile()
         let stdout = try temporaryFile()
@@ -111,11 +175,7 @@ private final class ShellInvocation: @unchecked Sendable {
             throw ShellFailure("\(status) \(shell.terminationStatus)" + (detail.isEmpty ? "" : "\n\(detail)"))
         }
         try stdout.seek(toOffset: 0)
-        let data = try stdout.readToEnd() ?? Data()
-        guard let text = String(data: data, encoding: .utf8) else {
-            throw ShellFailure("The command produced output that could not be read as UTF-8 text.")
-        }
-        return text
+        return stdout
     }
 
     // POSIX single quotes keep the value literal until zsh is ready to evaluate it.

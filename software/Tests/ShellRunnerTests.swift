@@ -20,6 +20,14 @@ struct ShellRunnerTests {
                 runner.run(command: command, input: input) { continuation.resume(with: $0) }
             }
         }
+        func preview(_ command: String, _ input: String = "") async throws -> OutputPreview {
+            try await withCheckedThrowingContinuation { continuation in
+                runner.preview(command: command, input: input) { continuation.resume(with: $0) }
+            }
+        }
+        func expectPreview(_ result: OutputPreview, _ text: String, truncated: Bool) {
+            precondition(result.text == text && result.truncated == truncated, "Unexpected preview")
+        }
         func expect(_ actual: String, _ expected: String) {
             precondition(actual == expected, "Unexpected output")
         }
@@ -56,6 +64,7 @@ struct ShellRunnerTests {
         alias format_selection=decorate
         """.write(to: config, atomically: true, encoding: .utf8)
         expect(try await output("pipe-test-tool"), "custom-tool")
+        expectPreview(try await preview("format_selection", "sample"), "from config\nsample", truncated: false)
         expect(try await output("format_selection", "dalum's $HOME\n"), "from config\ndalum's $HOME\n")
         expect(try await output(#"printf '%s|%s' "$0" "$#""#), "/bin/zsh|0")
         expect(try await output("cat <<'EOF'\n$HOME 'quoted'\nEOF"), "$HOME 'quoted'\n")
@@ -71,10 +80,37 @@ struct ShellRunnerTests {
         }
         try FileManager.default.removeItem(at: config)
 
+        let tenLines = "\n1\r\n\r\n3\n4\r\n5\n6\n7\n8\n9\r\n"
+        expectPreview(try await preview("true"), "", truncated: false)
+        expectPreview(try await preview("cat", tenLines), tenLines, truncated: false)
+        expectPreview(try await preview("cat", tenLines + "\n"), tenLines, truncated: true)
+        let unterminated = String(tenLines.dropLast()) // CRLF is one Swift Character.
+        expectPreview(try await preview("cat", unterminated), unterminated, truncated: false)
+        let prefix = String(repeating: "a", count: OutputPreview.byteLimit - 1)
+        expectPreview(try await preview("cat", prefix + "x"), prefix + "x", truncated: false)
+        expectPreview(try await preview("cat", prefix + "🌍" + large), prefix, truncated: true)
+        let manyLines = String(repeating: "\n", count: 10)
+        expectPreview(try await preview(#"cat; printf '\377'"#, manyLines), manyLines, truncated: true)
+        do {
+            _ = try await preview(#"printf '\377'"#)
+            fatalError("Invalid UTF-8 in the visible preview incorrectly succeeded")
+        } catch {
+            precondition(error.localizedDescription.contains("UTF-8"))
+        }
+        do {
+            _ = try await preview("cat; print -ru2 -- preview-failed; exit 19", tenLines + "unseen")
+            fatalError("An unsuccessful command incorrectly returned a preview")
+        } catch {
+            precondition(error.localizedDescription.contains("19") && error.localizedDescription.contains("preview-failed"))
+        }
+
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: marker) }
         // A subprocess that survives cancellation would write a second line here.
         let quotedPath = "'" + marker.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        expectPreview(try await preview("echo once >> \(quotedPath); cat", tenLines + "tail"), tenLines, truncated: true)
+        expect(try String(contentsOf: marker, encoding: .utf8), "once\n")
+        try FileManager.default.removeItem(at: marker)
         let operation = Task {
             try await output("(echo start >> \(quotedPath); sleep 1; echo survived >> \(quotedPath)) | cat")
         }

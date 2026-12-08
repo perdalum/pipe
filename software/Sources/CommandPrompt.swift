@@ -9,8 +9,13 @@ final class CommandSession: ObservableObject {
             if searching, fieldText != oldValue { matchIndex = 0 }
         }
     }
-    @Published private(set) var running = false
+    enum Action { case copy, preview }
+    private enum Output { case copy(String), preview(OutputPreview) }
+    @Published private(set) var activeAction: Action?
+    var running: Bool { activeAction != nil }
+    @Published private(set) var lastPreview: (command: String, output: OutputPreview)?
     @Published private(set) var diagnostic: String?
+    private(set) var openedEditor = false
     @Published private var searchDraft: String?
     var searching: Bool { searchDraft != nil }
     @Published private(set) var matchIndex = 0
@@ -52,27 +57,49 @@ final class CommandSession: ObservableObject {
         fieldText = searchDraft
     }
 
-    func submit() {
+    func editConfiguration() {
+        Task {
+            do {
+                try await ConfigurationEditor.open(runner.configurationURL)
+                openedEditor = true
+            } catch {
+                diagnostic = "Could not open .piperc. " + error.localizedDescription
+            }
+        }
+    }
+
+    func submit(_ action: Action = .copy) {
         let command = fieldText
         guard !searching, !running, !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         history.record(command)
         diagnostic = nil
-        running = true
-        runner.run(command: command, input: input) { [weak self] result in
-            guard let self, !self.dismissed else { return }
-            self.running = false
+        activeAction = action
+
+        func finish(_ result: Result<Output, Error>) {
+            guard !dismissed else { return }
+            activeAction = nil
             switch result {
-            case .success(let output):
+            case .success(.preview(let preview)):
+                lastPreview = (command, preview)
+            case .success(.copy(let text)):
                 let board = NSPasteboard.general
                 board.clearContents()
-                if board.setString(output, forType: .string) {
-                    self.close()
+                if board.setString(text, forType: .string) {
+                    close()
                 } else {
-                    self.diagnostic = "The command finished, but macOS could not copy the result."
+                    diagnostic = "The command finished, but macOS could not copy the result."
                 }
             case .failure(let error):
-                self.diagnostic = error.localizedDescription
+                lastPreview = nil
+                diagnostic = error.localizedDescription
             }
+        }
+
+        switch action {
+        case .preview:
+            runner.preview(command: command, input: input) { finish($0.map(Output.preview)) }
+        case .copy:
+            runner.run(command: command, input: input) { finish($0.map(Output.copy)) }
         }
     }
 
@@ -96,7 +123,7 @@ struct CommandPrompt: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($editing)
                 .help(session.searching ? "Use ↑ and ↓ to browse matches." : "Use ⌘F to search or ↑ and ↓ to browse history.")
-                .disabled(session.running)
+                .disabled(session.activeAction == .copy)
                 .onSubmit {
                     if session.searching { session.acceptMatch() } else { session.submit() }
                 }
@@ -107,7 +134,7 @@ struct CommandPrompt: View {
             }
         }
         .padding(18)
-        .frame(width: 480)
+        .frame(width: 570)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { editing = true }
         .onChange(of: session.searching) { _, _ in editing = true }
@@ -121,6 +148,32 @@ struct CommandPrompt: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }.frame(height: 74)
         }
+        if let preview = session.lastPreview {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(preview.command == session.fieldText ? "Preview" : "Preview of previous command")
+                        .font(.headline)
+                    Spacer()
+                    if preview.output.truncated {
+                        Text("More output omitted").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if preview.output.text.isEmpty {
+                    Text("No output").foregroundStyle(.secondary)
+                } else {
+                    ScrollView([.vertical, .horizontal]) {
+                        Text(verbatim: preview.output.text)
+                            .font(.system(.body, design: .monospaced))
+                            .fixedSize()
+                            .textSelection(.enabled)
+                            .padding(8)
+                    }
+                    .frame(height: 158)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 5))
+                }
+            }
+        }
         HStack {
             if session.running {
                 ProgressView().controlSize(.small)
@@ -128,10 +181,16 @@ struct CommandPrompt: View {
             } else {
                 Button("Find in History…") { session.beginSearch() }
                     .keyboardShortcut("f", modifiers: .command)
+                Button("Edit .piperc…") { session.editConfiguration() }
+                    .keyboardShortcut(",", modifiers: .command)
             }
             Spacer()
             Button("Cancel", role: .cancel) { session.close() }
                 .keyboardShortcut(.cancelAction)
+            Button("Preview") { session.submit(.preview) }
+                .keyboardShortcut(.return, modifiers: .command)
+                .help("Preview the first 10 lines (⌘Return)")
+                .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Run and Copy") { session.submit() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
