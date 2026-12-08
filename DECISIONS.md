@@ -24,3 +24,13 @@ Per asked for a shortcut to execute selected text as a command immediately. The 
 **Per’s decision.** Add **Pipe: Execute Selected Command** with its own shortcut. Per initially suggested ⌃⌥⌘Return. Typora interpreted it as a newline in the test document. Per asked to verify ⌃⌥⌘R, which executed the selected command in Typora and copied its output after macOS confirmation. Use ⌃⌥⌘R on this Mac. The command receives empty standard input. Success copies stdout and preserves the source text. Failure opens the command and diagnostic in the prompt for editing and retry. The native Service is marked restricted so macOS can ask permission to execute selected text. Per requested this workflow directly. No board vote was taken on it.
 
 Revisit if the shortcut conflicts with a frequently used editor command or Per needs a different output destination.
+
+## 2026-12-08 · Handle the execute shortcut directly in Typora
+
+The native **Pipe: Execute Selected Command** Service could require **Run Service** confirmation each time Per ran selected command text. Per requested direct execution specifically for Typora.
+
+**Per’s decision.** While Typora is in front, let Pipe handle ⌃⌥⌘R on the physical R key and read the selected text with the user’s Accessibility permission. Register Pipe as a macOS login item so the shortcut is available before Per opens a Pipe prompt. The native restricted Service keeps the same shortcut in other participating apps and remains available from Typora’s Services menu. This decision covers the execute shortcut. Selection filtering and caret insertion still use their original Services.
+
+The earlier Services-only approach remains available to people who prefer macOS confirmation. Per chose the Typora-specific behavior directly. No board vote was taken.
+
+Revisit if Typora stops exposing its current selection through Accessibility or the physical key conflicts with a frequently used Typora command.

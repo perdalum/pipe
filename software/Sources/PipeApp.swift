@@ -1,4 +1,6 @@
 import AppKit
+import ApplicationServices
+import ServiceManagement
 import SwiftUI
 
 @main
@@ -78,6 +80,9 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow?
     private var session: CommandSession?
     private var sourceApplication: NSRunningApplication?
+    private lazy var typoraShortcut = TyporaShortcut { [weak self] app in
+        self?.runTyporaSelection(in: app)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let main = NSMenu()
@@ -97,6 +102,46 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = main
         NSApp.servicesProvider = self
+        typoraShortcut.start()
+        if CommandLine.arguments.contains("--setup-typora-shortcut") {
+            do {
+                if SMAppService.mainApp.status != .enabled {
+                    try SMAppService.mainApp.register()
+                }
+            } catch {
+                NSLog("Pipe could not register as a login item: %@", error.localizedDescription)
+            }
+            _ = requestAccessibilityIfNeeded()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        typoraShortcut.stop()
+    }
+
+    private func requestAccessibilityIfNeeded() -> Bool {
+        if AXIsProcessTrusted() { return true }
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
+    private func runTyporaSelection(in app: NSRunningApplication) {
+        guard !showCurrentCommand(), requestAccessibilityIfNeeded() else { return }
+        let pid = app.processIdentifier
+        do {
+            let command = try TyporaSelection.read(from: pid)
+            // Focus may move while Typora responds to the Accessibility request.
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+            guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                NSSound.beep()
+                return
+            }
+            execute(command)
+        } catch {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+            let alert = NSAlert(error: error)
+            alert.runModal()
+        }
     }
 
     @objc(pipeSelection:userData:error:)
@@ -126,6 +171,10 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             error.pointee = "Select a shell command and invoke Pipe again."
             return
         }
+        execute(command)
+    }
+
+    private func execute(_ command: String) {
         let session = CommandSession(input: command)
         session.useSelectionAsCommand()
         self.session = session

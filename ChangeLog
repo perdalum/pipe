@@ -1,5 +1,7 @@
 Unreleased
 
+- In Typora, ⌃⌥⌘R runs the selected command directly using Pipe’s Accessibility permission. A macOS login item starts Pipe at login. Other apps continue to use the restricted macOS Service on the same shortcut.
+
 - Execute a selected shell command immediately with ⌃⌥⌘R and copy its output. A failed command opens for editing and retry. To review a command before running it, open Pipe with ⌃⌥⌘L and choose **Use Selection as Command**.
 - Insert shell output at the caret with ⌃⌥⌘I. Pipe removes one final line break so `date -I` fits inline. The source editor handles Undo. The two clipboard Services preserve trailing line breaks.
 
