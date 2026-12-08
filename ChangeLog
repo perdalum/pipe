@@ -1,5 +1,7 @@
 Unreleased
 
+- Give Pipe a macOS app icon inspired by the tobacco pipe in Magritte’s *La Trahison des images*.
+
 - Press ⌘U in the Pipe prompt to load the selection as an editable command.
 
 - Extend ⌃⌥⌘R from Typora to any frontmost app that exposes selected text through Accessibility. Pipe uses one permission across apps. An empty selection does nothing. The restricted **Pipe: Execute Selected Command** Service remains available from the menu. Use `--setup-shortcut` to register Pipe at login. The previous setup flag also works.

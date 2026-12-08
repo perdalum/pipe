@@ -23,7 +23,7 @@
         100000000000000000000006 /* Pipe */ = {
             isa = PBXNativeTarget;
             buildConfigurationList = 100000000000000000000008;
-            buildPhases = (100000000000000000000009);
+            buildPhases = (100000000000000000000009, 10000000000000000000000F);
             buildRules = ();
             dependencies = ();
             fileSystemSynchronizedGroups = (100000000000000000000004);
@@ -33,6 +33,7 @@
             productType = "com.apple.product-type.application";
         };
         100000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        10000000000000000000000F = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         100000000000000000000007 = {isa = XCConfigurationList; buildConfigurations = (10000000000000000000000A, 10000000000000000000000B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
         100000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (10000000000000000000000C, 10000000000000000000000D); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
         10000000000000000000000A = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
