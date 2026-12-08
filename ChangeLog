@@ -1,5 +1,8 @@
 Unreleased
 
+- Edit the filter, insert, execute and quick-command shortcuts inside Pipe.
+- Open Quick Command from any app with ⌃⌥⌘Space. Return runs the command and shows its output in Pipe, preserving the clipboard.
+
 - Customize the three global shortcuts from **Shortcuts…** in the Pipe prompt. The execute shortcut updates immediately and is remembered across launches.
 
 - License Pipe under the MIT License.

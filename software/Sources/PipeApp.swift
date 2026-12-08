@@ -84,6 +84,11 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self?.runFrontmostSelection(in: app)
     }
 
+    private lazy var quickShortcut = ExecuteSelectionShortcut(kind: .quick) { [weak self] _ in
+        guard let self, !self.showCurrentCommand() else { return }
+        self.showPrompt(CommandSession(input: "", isQuickCommand: true))
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let main = NSMenu()
         let appMenu = NSMenu(title: "Pipe")
@@ -103,6 +108,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.mainMenu = main
         NSApp.servicesProvider = self
         executionShortcut.start()
+        quickShortcut.start()
         if CommandLine.arguments.contains("--setup-shortcut") || CommandLine.arguments.contains("--setup-typora-shortcut") {
             do {
                 if SMAppService.mainApp.status != .enabled {
@@ -117,6 +123,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         executionShortcut.stop()
+        quickShortcut.stop()
     }
 
     private func requestAccessibilityIfNeeded() -> Bool {
@@ -220,11 +227,11 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.hidesOnDeactivate = false
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         self.window = window
-        window.title = "Pipe"
+        window.title = session.isQuickCommand ? "Pipe — Quick Command" : "Pipe"
         window.isReleasedWhenClosed = false
         window.delegate = self
         session.close = { [weak window] in window?.close() }
-        window.contentViewController = NSHostingController(rootView: CommandPrompt(session: session, shortcut: executionShortcut))
+        window.contentViewController = NSHostingController(rootView: CommandPrompt(session: session, shortcut: executionShortcut, quickShortcut: quickShortcut))
         window.center()
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         window.makeKeyAndOrderFront(nil)

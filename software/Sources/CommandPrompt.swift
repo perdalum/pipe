@@ -18,6 +18,7 @@ final class CommandSession: ObservableObject {
     @Published private(set) var diagnostic: String?
     private(set) var openedEditor = false
     private(set) var didInsert = false
+    let isQuickCommand: Bool
     var isInserting: Bool { insertionPasteboard != nil }
     @Published private var searchDraft: String?
     var searching: Bool { searchDraft != nil }
@@ -33,7 +34,8 @@ final class CommandSession: ObservableObject {
     private let runner = ShellRunner()
     private var dismissed = false
 
-    init(input: String, insertionPasteboard: NSPasteboard? = nil) {
+    init(input: String, insertionPasteboard: NSPasteboard? = nil, isQuickCommand: Bool = false) {
+        self.isQuickCommand = isQuickCommand
         self.input = input
         self.insertionPasteboard = insertionPasteboard
     }
@@ -83,7 +85,11 @@ final class CommandSession: ObservableObject {
         }
     }
 
-    func submit(_ action: Action = .run) {
+    func submit() {
+        submit(isQuickCommand ? .preview : .run)
+    }
+
+    func submit(_ action: Action) {
         let command = fieldText
         guard !searching, !running, !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         history.record(command)
@@ -147,12 +153,13 @@ final class CommandSession: ObservableObject {
 struct CommandPrompt: View {
     @ObservedObject var session: CommandSession
     let shortcut: ExecuteSelectionShortcut
+    let quickShortcut: ExecuteSelectionShortcut
     @FocusState private var editing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if session.showingShortcuts {
-                ShortcutSettings(shortcut: shortcut) { session.showingShortcuts = false }
+                ShortcutSettings(shortcut: shortcut, quickShortcut: quickShortcut) { session.showingShortcuts = false }
             } else {
                 promptContents
             }
@@ -168,7 +175,7 @@ struct CommandPrompt: View {
         // Keep the native field editor in place when ⌘F changes what it edits.
         TextField(session.searching ? "Find in history" : "Shell command",
                   text: $session.fieldText,
-                  prompt: Text(session.searching ? "Find in history" : (session.isInserting ? "date -I" : "grep dalum | wc -l")))
+                  prompt: Text(session.searching ? "Find in history" : (session.isQuickCommand ? "date" : session.isInserting ? "date -I" : "grep dalum | wc -l")))
             .font(.system(.body, design: .monospaced))
             .textFieldStyle(.roundedBorder)
             .focused($editing)
@@ -212,7 +219,9 @@ struct CommandPrompt: View {
         if let preview = session.lastPreview {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text(preview.command == session.fieldText ? "Preview" : "Preview of previous command")
+                    Text(session.isQuickCommand
+                         ? (preview.command == session.fieldText ? "Result" : "Result of previous command")
+                         : (preview.command == session.fieldText ? "Preview" : "Preview of previous command"))
                         .font(.headline)
                     Spacer()
                     if preview.output.truncated {
@@ -248,11 +257,13 @@ struct CommandPrompt: View {
             Spacer()
             Button("Cancel", role: .cancel) { session.close() }
                 .keyboardShortcut(.cancelAction)
-            Button("Preview") { session.submit(.preview) }
-                .keyboardShortcut(.return, modifiers: .command)
-                .help("Preview the first 10 lines (⌘Return)")
-                .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button(session.isInserting ? "Run and Insert" : "Run and Copy") { session.submit() }
+            if !session.isQuickCommand {
+                Button("Preview") { session.submit(.preview) }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help("Preview the first 10 lines (⌘Return)")
+                    .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Button(session.isQuickCommand ? "Run" : session.isInserting ? "Run and Insert" : "Run and Copy") { session.submit() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

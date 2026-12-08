@@ -2,7 +2,7 @@
 
 # Pipe
 
-Pipe runs shell commands on selected text in Mac apps. It handles **⌃⌥⌘R** directly. The filter and insertion shortcuts use the **Services** menu.
+Pipe runs shell commands on selected text in Mac apps. You can also open a quick command from Finder or another app to look something up.
 
 Select text in an editor, press **⌃⌥⌘L**, enter `sort | uniq`, and press Return. Paste the sorted, distinct lines with **⌘V**.
 
@@ -15,15 +15,19 @@ This is created by me as director and GPT-6.2 Astra as coder.
 | **⌃⌥⌘L** | **Pipe…** | Select three lines in Typora or Mail, enter `grep dalum \| wc -l`, and press Return. The selection supplies standard input. Paste the count with ⌘V. |
 | **⌃⌥⌘I** | **Pipe: Insert Command Output…** | Place the caret in editable text, enter `date -I`, and press Return. The command gets empty standard input. The editor inserts the date at the caret and keeps the general clipboard available for your next paste. |
 | **⌃⌥⌘R** | **Execute selected command** | Select the literal text `date -I` and press the shortcut. Pipe immediately executes the selection with empty standard input and copies successful output to the clipboard. The command stays in the source document. |
+| **⌃⌥⌘Space** | **Quick Command** | From Finder, press the shortcut, type `date`, and press Return. The result appears in Pipe. Escape closes the prompt. |
 
 For a selected command you want to inspect or edit first, press **⌃⌥⌘L**, then **⌘U** for **Use Selection as Command**. Pipe fills the command field with the selected text and switches to empty standard input. You can edit, preview, or press Return to run and copy. If execution fails, Pipe shows the command and its diagnostic in an editable prompt for retry. The clipboard keeps its previous contents.
 
 ### Customize the global shortcuts
 
-Open the Pipe prompt and choose **Shortcuts…**. You can also reach the prompt from an app’s **Services → Pipe…** menu. Pipe shows the current assignments for the two Services.
+Open **Shortcuts…** in any Pipe prompt. Click **Edit…** beside an action, choose the modifiers and key, and click **Save**. Pipe reads your existing assignments and detects conflicts with other Pipe commands and assigned Services.
 
-- **Pipe…** and **Insert Command Output…** use macOS Services. Choose **Open Keyboard Settings…**, then **Keyboard Shortcuts → Services → Text**. Double-click the shortcut beside the Pipe entry and press your preferred combination. macOS saves each edit there.
-- **Execute Selected Command** is registered by Pipe. Choose the modifiers and key in the prompt, then click **Done**. To return to ⌃⌥⌘R, choose **Use Default**, then **Done**. If the combination is occupied, Pipe keeps the previous binding.
+Filter and insertion use the source app’s Services support. Pipe updates their macOS shortcut assignments when you save. Execute and Quick Command register their shortcuts while Pipe is running.
+
+### Quick Command
+
+Press **⌃⌥⌘Space** even when the frontmost app has no text field. Type `date`, `pwd`, or a command from your `~/.piperc` and press **Return** to see its output in the prompt. Each run gets empty standard input. Pipe shows up to ten lines and keeps your clipboard intact. You can edit and run again, recall a command with ↑, or press Escape to close. Quick Command works without Accessibility access.
 
 ### Execute a selected command
 
@@ -64,9 +68,9 @@ mkdir -p "$HOME/Applications"
 ditto "$TMPDIR/PipeBuild/Build/Products/Release/Pipe.app" "$HOME/Applications/Pipe.app"
 ```
 
-Open **System Settings → Keyboard → Keyboard Shortcuts → Services**. Under **Text**, enable the three Pipe entries. Assign **⌃⌥⌘L** to **Pipe…** and **⌃⌥⌘I** to **Pipe: Insert Command Output…**. Leave **Pipe: Execute Selected Command** available from the menu and clear any previous **⌃⌥⌘R** assignment there. If upgrading from the Automator prototype, clear **⌃⌥⌘L** from **Count Lines Containing dalum** first.
+Open Pipe, then press **⌃⌥⌘Space** and choose **Shortcuts…** to assign the filter and insert Services. If upgrading from the Automator prototype, clear its old count shortcut if it conflicts.
 
-### Enable the execute shortcut at login
+### Enable Pipe at login
 
 With Pipe quit, run the following command once. It opens the installed copy, registers it as a macOS login item, and requests Accessibility access. The earlier setup flag `--setup-typora-shortcut` is also accepted.
 
@@ -86,6 +90,14 @@ swiftc -swift-version 6 software/Sources/ShellRunner.swift software/Tests/ShellR
 swiftc -swift-version 6 software/Sources/CommandHistory.swift software/Tests/CommandHistoryTests.swift \
   -o "$TMPDIR/pipe-history-tests"
 "$TMPDIR/pipe-history-tests"
+
+swiftc -swift-version 5 software/Sources/{ExecuteSelectionShortcut,ServiceShortcutEditor,ShortcutSettings}.swift \
+  software/Tests/ServiceShortcutTests.swift -o "$TMPDIR/pipe-shortcut-tests"
+"$TMPDIR/pipe-shortcut-tests"
+
+swiftc -swift-version 5 software/Sources/{CommandHistory,CommandPrompt,ConfigurationEditor,ExecuteSelectionShortcut,ServiceShortcutEditor,ShellRunner,ShortcutSettings}.swift \
+  software/Tests/QuickCommandTests.swift -o "$TMPDIR/pipe-quick-tests"
+"$TMPDIR/pipe-quick-tests"
 ```
 
 On 7 December 2026 the runner tests passed on macOS 27.2.1. In a separate hands-on check, ⌃⌥⌘L opened Pipe with the command field focused in both Typora and Mail. The Typora count produced `2`. In Mail, a command that wrote partial output and exited with status 7 showed its diagnostic. Editing the command to `wc -w` and pressing Return produced `1` from the same selection. The clipboard checks included the spaces and newline printed by `wc`.
@@ -101,3 +113,5 @@ On 8 December 2026, in the earlier Services-only build, selecting `printf 'pipe-
 On 8 December 2026, with the earlier Typora-specific shortcut enabled, selecting `printf 'pipe-%s' 3890D531` in Typora and pressing **⌃⌥⌘R** ran the command without a confirmation dialog. **⌘V** pasted exactly `pipe-3890D531`. The test restored the previous clipboard and Pipe command history.
 
 During the cross-app shortcut checks on 8 December 2026, TextEdit supplied a selected command and the clipboard contained its expected output. With just a caret, pressing the shortcut preserved the clipboard. After granting the newly built Pipe Accessibility access, the installed app also copied exactly `pipe-7E4D8CC6` from the command `printf 'pipe-%s' 7E4D8CC6` selected in a read-only Mail message.
+
+On 8 December 2026, temporary changes to both Services shortcuts took effect in the same open TextEdit document. From Finder’s file list, ⌃⌥⌘Space opened Quick Command, Return displayed the output of `date`, and the clipboard change count stayed the same.

@@ -80,67 +80,157 @@ enum ServiceBindings {
     static func display(_ value: String?) -> String {
         guard let value, !value.isEmpty else { return "Unassigned" }
         guard let (flags, key) = parts(value) else { return value }
+        return display(modifiers: flags, key: key)
+    }
+
+    static func display(modifiers: UInt32, key: String) -> String {
         let symbols = [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
-        return symbols.filter { flags & UInt32($0.0) != 0 }.map { $0.1 }.joined() + key
+        return symbols.filter { modifiers & UInt32($0.0) != 0 }.map { $0.1 }.joined() + key
+    }
+}
+
+private enum ShortcutAction: String, CaseIterable, Identifiable {
+    case filter = "Pipe…"
+    case insert = "Insert Command Output…"
+    case execute = "Execute Selected Command"
+    case quick = "Quick Command…"
+
+    var id: Self { self }
+
+    var service: String? {
+        switch self {
+        case .filter: return ServiceBindings.filter
+        case .insert: return ServiceBindings.insert
+        case .execute, .quick: return nil
+        }
+    }
+
+    var defaultBinding: ExecuteBinding {
+        switch self {
+        case .filter: return ExecuteBinding(keyCode: UInt32(kVK_ANSI_L))
+        case .insert: return ExecuteBinding(keyCode: UInt32(kVK_ANSI_I))
+        case .execute: return .standard
+        case .quick: return ExecuteBinding(keyCode: UInt32(kVK_Space))
+        }
     }
 }
 
 struct ShortcutSettings: View {
     let shortcut: ExecuteSelectionShortcut
+    let quickShortcut: ExecuteSelectionShortcut
     let done: () -> Void
-    @State private var draft: ExecuteBinding
     @State private var services = ServiceBindings.read()
+    @State private var editing: ShortcutAction?
+    @State private var draft = ExecuteBinding.standard
+    @State private var originalServiceValue: String?
     @State private var message: String?
 
-    init(shortcut: ExecuteSelectionShortcut, done: @escaping () -> Void) {
+    init(shortcut: ExecuteSelectionShortcut, quickShortcut: ExecuteSelectionShortcut, done: @escaping () -> Void) {
         self.shortcut = shortcut
+        self.quickShortcut = quickShortcut
         self.done = done
-        _draft = State(initialValue: shortcut.binding)
-        _message = State(initialValue: shortcut.isRegistered ? nil : "The execute shortcut is unavailable. Choose a free combination or press Done to retry.")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Global Shortcuts").font(.headline)
-            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 6) {
-                GridRow { Text("Pipe…"); Text(ServiceBindings.display(services[ServiceBindings.filter])) }
-                GridRow { Text("Insert Command Output…"); Text(ServiceBindings.display(services[ServiceBindings.insert])) }
-            }
-            Button("Open Keyboard Settings…") {
-                let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts_Services")!
-                NSWorkspace.shared.open(url)
-            }
-            Text("In Keyboard Shortcuts → Services → Text, double-click the shortcut beside either Pipe service and press the new keys.")
-                .font(.callout).foregroundStyle(.secondary)
-            Divider()
-            Text("Execute Selected Command").font(.headline)
-            HStack {
-                ForEach(ExecuteBinding.modifierChoices, id: \.0) { name, flag in
-                    Toggle(name, isOn: Binding(get: { draft.modifiers & flag != 0 }, set: { enabled in
-                        if enabled { draft.modifiers |= flag } else { draft.modifiers &= ~flag }
-                    }))
+            if let editing {
+                editor(for: editing)
+            } else {
+                Text("Global Shortcuts").font(.headline)
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+                    ForEach(ShortcutAction.allCases) { action in
+                        GridRow {
+                            Text(action.rawValue)
+                            Text(currentShortcut(action)).monospaced()
+                            Button("Edit…") { beginEditing(action) }
+                                .accessibilityLabel("Edit " + action.rawValue + " shortcut")
+                        }
+                    }
                 }
-                Picker("Key", selection: $draft.keyCode) {
-                    ForEach(ExecuteBinding.keys) { key in Text(key.label).tag(key.code) }
-                }.labelsHidden().accessibilityLabel("Execute shortcut key").frame(width: 84)
-            }
-            if !draft.isValid { Text("Choose Control, Option, or Command.").font(.callout) }
-            if let message { Text(message).font(.callout) }
-            HStack {
-                Button("Use Default") { draft = .standard }
-                Spacer()
-                Button("Cancel", action: done).keyboardShortcut(.cancelAction)
-                Button("Done") {
-                    do {
-                        try shortcut.change(to: draft)
-                        done()
-                    } catch { message = error.localizedDescription }
-                }.keyboardShortcut(.defaultAction).disabled(!draft.isValid)
+                HStack {
+                    Spacer()
+                    Button("Done", action: done).keyboardShortcut(.defaultAction)
+                }
             }
         }
-        .onChange(of: draft) { _, _ in message = nil }
+        .onExitCommand {
+            if editing != nil { editing = nil } else { done() }
+        }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)) { _ in
             services = ServiceBindings.read()
         }
+    }
+
+    private func appShortcut(_ action: ShortcutAction) -> ExecuteSelectionShortcut {
+        action == .quick ? quickShortcut : shortcut
+    }
+
+    private func currentShortcut(_ action: ShortcutAction) -> String {
+        if let service = action.service { return ServiceBindings.display(services[service]) }
+        let manager = appShortcut(action)
+        let key = ExecuteBinding.keys.first { $0.code == manager.binding.keyCode }?.label ?? "?"
+        let title = ServiceBindings.display(modifiers: manager.binding.modifiers, key: key)
+        return manager.isRegistered ? title : title + " (unavailable)"
+    }
+
+    private func beginEditing(_ action: ShortcutAction) {
+        if let service = action.service {
+            services = ServiceBindings.read()
+            originalServiceValue = services[service]
+            draft = action.defaultBinding
+            if let value = originalServiceValue, let (flags, label) = ServiceBindings.parts(value),
+               let key = ExecuteBinding.keys.first(where: { $0.label == label }) {
+                draft = ExecuteBinding(keyCode: key.code, modifiers: flags)
+            }
+        } else {
+            draft = appShortcut(action).binding
+        }
+        message = nil
+        editing = action
+    }
+
+    @ViewBuilder private func editor(for action: ShortcutAction) -> some View {
+        Text(action.rawValue).font(.headline)
+        Text("Current shortcut: " + currentShortcut(action)).font(.callout).foregroundStyle(.secondary)
+        HStack {
+            ForEach(ExecuteBinding.modifierChoices, id: \.0) { name, flag in
+                Toggle(name, isOn: Binding(get: { draft.modifiers & flag != 0 }, set: { enabled in
+                    if enabled { draft.modifiers |= flag } else { draft.modifiers &= ~flag }
+                }))
+            }
+            Picker("Key", selection: $draft.keyCode) {
+                ForEach(ExecuteBinding.keys) { key in Text(key.label).tag(key.code) }
+            }.labelsHidden().accessibilityLabel("Shortcut key").frame(width: 84)
+        }
+        if !draft.isValid { Text("Choose Control, Option, or Command.").font(.callout) }
+        if let message { Text(message).font(.callout) }
+        HStack {
+            Button("Use Default") { draft = action.defaultBinding }
+            Spacer()
+            Button("Cancel") { editing = nil }.keyboardShortcut(.cancelAction)
+            Button("Save") { save(action) }.keyboardShortcut(.defaultAction).disabled(!draft.isValid)
+        }
+        .onChange(of: draft) { _, _ in message = nil }
+    }
+
+    private func save(_ action: ShortcutAction) {
+        do {
+            if let service = action.service {
+                guard ServiceBindings.read()[service] == originalServiceValue else {
+                    message = "This shortcut changed while you were editing. Cancel and open it again."
+                    return
+                }
+                try ServiceShortcutEditor.change(service: service, to: draft, avoiding: [shortcut.binding, quickShortcut.binding])
+                services = ServiceBindings.read()
+            } else {
+                let other: ShortcutAction = action == .quick ? .execute : .quick
+                guard draft != appShortcut(other).binding else {
+                    message = other.rawValue + " already uses this shortcut."
+                    return
+                }
+                try appShortcut(action).change(to: draft)
+            }
+            editing = nil
+        } catch { message = error.localizedDescription }
     }
 }
