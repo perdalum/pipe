@@ -1,5 +1,7 @@
 Unreleased
 
+- Set `PIPE_PRESERVE_TRAILING_NEWLINE=1` in `~/.piperc` to preserve final line endings. The default still removes one LF or CRLF.
+
 - Remove exactly one trailing LF or CRLF from copied, inserted, and displayed output. Clipboard output that previously ended in a newline now pastes inline.
 
 - In Quick Command, press ⌘Return to copy the displayed result and return to the previous app without running the command again.

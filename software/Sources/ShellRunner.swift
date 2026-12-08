@@ -1,26 +1,26 @@
 import Darwin
 import Foundation
 
-// Normalize the final result once, after the shell pipeline has finished.
-private func removingFinalNewline(from text: String) -> String {
-    // Swift treats CRLF as a single Character.
-    guard let last = text.last, last == "\n" || last == "\r\n" else { return text }
-    return String(text.dropLast())
+private struct CommandOutput {
+    let file: FileHandle
+    let preserveTrailingNewline: Bool
+
+    func formatted(_ text: String) -> String {
+        // Swift treats CRLF as a single Character.
+        guard !preserveTrailingNewline, let last = text.last, last == "\n" || last == "\r\n" else { return text }
+        return String(text.dropLast())
+    }
 }
 
 struct OutputPreview: Sendable {
     let text: String
     let truncated: Bool
 
-    private init(text: String, truncated: Bool) {
-        self.text = removingFinalNewline(from: text)
-        self.truncated = truncated
-    }
-
     // A command may produce one very long line. Bound both the read and the UI text.
     static let byteLimit = 16 * 1024
 
-    fileprivate static func read(from file: FileHandle) throws -> OutputPreview {
+    fileprivate static func read(from output: CommandOutput) throws -> OutputPreview {
+        let file = output.file
         let size = try file.seekToEnd()
         try file.seek(toOffset: 0)
         let limit = Int(min(size, UInt64(byteLimit)))
@@ -42,7 +42,7 @@ struct OutputPreview: Sendable {
         }
         let truncated = UInt64(bytes.count) < size
         if let text = String(data: bytes, encoding: .utf8) {
-            return OutputPreview(text: text, truncated: truncated)
+            return OutputPreview(text: output.formatted(text), truncated: truncated)
         }
 
         // If the byte cap bisects a UTF-8 scalar, finish validating just that scalar
@@ -52,7 +52,7 @@ struct OutputPreview: Sendable {
                 guard let next = try file.read(upToCount: 1), !next.isEmpty else { break }
                 bytes.append(next)
                 if let complete = String(data: bytes, encoding: .utf8) {
-                    return OutputPreview(text: String(complete.unicodeScalars.dropLast()), truncated: true)
+                    return OutputPreview(text: output.formatted(String(complete.unicodeScalars.dropLast())), truncated: true)
                 }
             }
         }
@@ -70,10 +70,10 @@ final class ShellRunner {
     }
 
     func run(command: String, input: String, completion: @escaping (Result<String, Error>) -> Void) {
-        execute(command: command, input: input, read: { file in
-            let data = try file.readToEnd() ?? Data()
+        execute(command: command, input: input, read: { output in
+            let data = try output.file.readToEnd() ?? Data()
             guard let text = String(data: data, encoding: .utf8) else { throw ShellFailure.invalidUTF8 }
-            return removingFinalNewline(from: text)
+            return output.formatted(text)
         }, completion: completion)
     }
 
@@ -83,7 +83,7 @@ final class ShellRunner {
 
     private func execute<Output: Sendable>(
         command: String, input: String,
-        read: @escaping @Sendable (FileHandle) throws -> Output,
+        read: @escaping @Sendable (CommandOutput) throws -> Output,
         completion: @escaping (Result<Output, Error>) -> Void
     ) {
         guard active == nil else {
@@ -139,11 +139,15 @@ private final class ShellInvocation: @unchecked Sendable {
         }
     }
 
-    func execute(command: String, input: String) throws -> FileHandle {
+    func execute(command: String, input: String) throws -> CommandOutput {
         if isCancelled { throw CancellationError() }
         let stdin = try temporaryFile()
         let stdout = try temporaryFile()
         let stderr = try temporaryFile()
+        // The same zsh that sources .piperc reports its setting separately from
+        // stdin, stdout and stderr. The submitted command runs only once.
+        let setting = try namedTemporaryFile()
+        defer { unlink(setting.path) }
         try stdin.write(contentsOf: Data(input.utf8))
         try stdin.seek(toOffset: 0)
 
@@ -153,6 +157,7 @@ private final class ShellInvocation: @unchecked Sendable {
         // command. Keep the selection on stdin and leave zsh's $0 and $@ alone.
         let rc = shellLiteral(configurationURL.path)
         let script = """
+        PIPE_PRESERVE_TRAILING_NEWLINE=0
         if [[ -e \(rc) || -L \(rc) ]]; then
             if [[ ! -f \(rc) ]]; then
                 builtin print -ru2 -- 'Expected a regular Pipe configuration file:' \(rc)
@@ -163,6 +168,9 @@ private final class ShellInvocation: @unchecked Sendable {
                 builtin print -ru2 -- 'Could not load Pipe configuration:' \(rc)
                 exit "$pipe_config_status"
             }
+        fi
+        if [[ ${PIPE_PRESERVE_TRAILING_NEWLINE:-0} == 1 ]]; then
+            builtin print -rn -- 1 >| \(shellLiteral(setting.path)) || exit 1
         fi
         builtin eval \(shellLiteral(command))
         """
@@ -187,7 +195,8 @@ private final class ShellInvocation: @unchecked Sendable {
             throw ShellFailure("\(status) \(shell.terminationStatus)" + (detail.isEmpty ? "" : "\n\(detail)"))
         }
         try stdout.seek(toOffset: 0)
-        return stdout
+        let preserve = try setting.file.seekToEnd() == 1
+        return CommandOutput(file: stdout, preserveTrailingNewline: preserve)
     }
 
     // POSIX single quotes keep the value literal until zsh is ready to evaluate it.
@@ -198,14 +207,16 @@ private final class ShellInvocation: @unchecked Sendable {
     // Private, unlinked files avoid full-pipe deadlocks even if the command writes
     // both output streams before reading any input. The OS reclaims them on close.
     private func temporaryFile() throws -> FileHandle {
+        let temporary = try namedTemporaryFile()
+        guard unlink(temporary.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        return temporary.file
+    }
+
+    private func namedTemporaryFile() throws -> (file: FileHandle, path: String) {
         var path = Array(FileManager.default.temporaryDirectory.appendingPathComponent("Pipe.XXXXXX").path.utf8CString)
         let fd = mkstemp(&path)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        guard unlink(path) == 0 else {
-            let error = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            close(fd)
-            throw error
-        }
-        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        let filename = FileManager.default.string(withFileSystemRepresentation: path, length: path.count - 1)
+        return (FileHandle(fileDescriptor: fd, closeOnDealloc: true), filename)
     }
 }

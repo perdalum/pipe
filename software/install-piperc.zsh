@@ -23,6 +23,9 @@ trap '/bin/rm -f -- "$temporary"' EXIT
     print -r -- 'export PATH'
     /bin/cat <<'CONFIG'
 
+# Uncomment to preserve the final newline in Pipe output. The default removes one.
+# PIPE_PRESERVE_TRAILING_NEWLINE=1
+
 # Aliases and functions can read the selection on standard input.
 alias words='wc -w'
 

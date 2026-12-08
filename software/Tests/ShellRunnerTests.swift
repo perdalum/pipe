@@ -42,6 +42,17 @@ struct ShellRunnerTests {
             expect(try await output("cat", input), expected)
             expectPreview(try await preview("cat", input), expected, truncated: false)
         }
+        // A computed, unexported zsh variable takes effect on the next run.
+        try "typeset -i PIPE_PRESERVE_TRAILING_NEWLINE=$((2 - 1))".write(to: config, atomically: true, encoding: .utf8)
+        for exact in ["", "one", "one\n", "one\r\n", "one\n\n", "one \t\n", "\r\n"] {
+            expect(try await output("cat", exact), exact)
+            expectPreview(try await preview("cat", exact), exact, truncated: false)
+        }
+        let lines = String(repeating: "line\r\n", count: 10)
+        expectPreview(try await preview("cat", lines + "tail"), lines, truncated: true)
+        try "PIPE_PRESERVE_TRAILING_NEWLINE=0".write(to: config, atomically: true, encoding: .utf8)
+        expect(try await output("cat", "one\n\n"), "one\n")
+        try FileManager.default.removeItem(at: config)
         let large = String(repeating: "ø", count: 160_000)
         expect(try await output("head -c 200000 /dev/zero >&2; cat", large), large)
         do {

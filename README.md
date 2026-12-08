@@ -45,7 +45,7 @@ In the command field, ↑ recalls older commands and ↓ moves forward. Moving p
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
 
-Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. For a truncated preview, the rule applies to the displayed sample. To keep an intentional final newline, append ` && printf '\n'` to your command. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
+Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. By default, Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. For a truncated preview, the rule applies to the displayed sample. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
 
 Choose **Preview** or press **⌘Return** to run the command with the current input and inspect the first ten lines below the field. The prompt stays open so you can edit the command and preview it again. Pipe limits the displayed sample to 16 KiB for very long lines. A preview executes the whole command, including any side effects. Return runs the current command again and delivers the result using **Run and Copy** or **Run and Insert**.
 
@@ -54,6 +54,14 @@ Choose **Preview** or press **⌘Return** to run the command with the current in
 Run `./software/install-piperc.zsh` once from a terminal with the PATH you want. It creates `~/.piperc` and preserves an existing copy. The file puts the captured directories ahead of the PATH inherited by Pipe and removes duplicates. Edit that list when your tool directories change. Pipe skips your personal `.zprofile`, `.zshrc`, and `.zshenv`.
 
 Choose **Edit .piperc…** (⌘,) in the prompt to open the configuration in your Mac’s default plain-text editor. Pipe creates an empty file if needed. Your draft stays in the prompt. Save your changes and preview or run the command again to use them.
+
+To keep the final newline, add this line to `~/.piperc` and save:
+
+```zsh
+PIPE_PRESERVE_TRAILING_NEWLINE=1
+```
+
+Set it to `0` or remove the line to resume trimming. The setting applies to the next run or preview. Full runs preserve the complete UTF-8 output in this mode. Quick Command still shows up to ten lines, and **⌘Return** copies the displayed sample exactly as it was rendered.
 
 Define ordinary zsh aliases and functions in `~/.piperc`. The starter file includes `words` to count words and `upper` to convert text to uppercase. Both work in pipelines, such as `upper | sort`. Pipe rereads the file for every submitted command.
 

@@ -5,7 +5,10 @@ import AppKit
         let suite = "PipeQuickTest-" + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
-        let session = CommandSession(input: "", isQuickCommand: true)
+        let config = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: config) }
+        let runner = ShellRunner(configurationURL: config)
+        let session = CommandSession(input: "", isQuickCommand: true, runner: runner)
         session.history = CommandHistory(defaults: defaults)
         session.close = { fatalError("Quick Command closed the prompt") }
         let clipboard = NSPasteboard.general.changeCount
@@ -48,7 +51,7 @@ import AppKit
         session.copyDisplayedResult(to: board)
         let visible = (1...10).map { " \($0)" }.joined(separator: "\n")
         precondition(board.string(forType: .string) == visible && closed && session.returnsToSourceOnClose)
-        let repeated = CommandSession(input: "", isQuickCommand: true)
+        let repeated = CommandSession(input: "", isQuickCommand: true, runner: runner)
         repeated.history = CommandHistory(defaults: defaults)
         repeated.fieldText = #"printf 'blank\n\n'"#
         repeated.submit()
@@ -56,7 +59,7 @@ import AppKit
         repeated.copyDisplayedResult(to: board)
         precondition(board.string(forType: .string) == "blank\n")
 
-        let insertion = CommandSession(input: "", insertionPasteboard: board)
+        let insertion = CommandSession(input: "", insertionPasteboard: board, runner: runner)
         insertion.history = CommandHistory(defaults: defaults)
         insertion.fieldText = #"printf '\r\n'"#
         insertion.submit()
@@ -66,6 +69,18 @@ import AppKit
         insertion.submit()
         while insertion.running { try await Task.sleep(for: .milliseconds(10)) }
         precondition(insertion.didInsert && board.string(forType: .string) == "insert\r\n")
+        try "PIPE_PRESERVE_TRAILING_NEWLINE=1".write(to: config, atomically: true, encoding: .utf8)
+        insertion.fieldText = #"printf '\r\n'"#
+        insertion.submit()
+        while insertion.running { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(insertion.didInsert && board.string(forType: .string) == "\r\n")
+        repeated.submit()
+        while repeated.running { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(repeated.lastPreview?.output.text == "blank\n\n")
+        // Copy the displayed text even if .piperc changes before ⌘Return.
+        try "PIPE_PRESERVE_TRAILING_NEWLINE=0".write(to: config, atomically: true, encoding: .utf8)
+        repeated.copyDisplayedResult(to: board)
+        precondition(board.string(forType: .string) == "blank\n\n")
         let runs = try String(contentsOf: marker, encoding: .utf8)
         precondition(runs == "run\n")
         precondition(clipboard == NSPasteboard.general.changeCount)
