@@ -37,7 +37,7 @@ If Pipe reports that it cannot read the selection, the view may still expose it 
 
 ### Insert command output
 
-Insertion uses the editor’s native text replacement. An existing editable selection is replaced, and the editor handles Undo. Pipe removes one final LF or CRLF for inline insertion, preserving other whitespace and internal line breaks. Empty insertion output leaves the document intact. Returning text requires the editor to wait while Pipe’s prompt is open. Escape cancels the insertion, and the prompt expires after about 15 minutes. A read-only message can supply selected text to the two clipboard Services. To insert into Mail, use a compose window.
+Insertion uses the editor’s native text replacement. An existing editable selection is replaced, and the editor handles Undo. Empty insertion output leaves the document intact. Returning text requires the editor to wait while Pipe’s prompt is open. Escape cancels the insertion, and the prompt expires after about 15 minutes. A read-only message can supply selected text to the two clipboard Services. To insert into Mail, use a compose window.
 
 ### Work in the command prompt
 
@@ -45,7 +45,7 @@ In the command field, ↑ recalls older commands and ↓ moves forward. Moving p
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
 
-Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. On exit status zero, both clipboard commands copy the command’s UTF-8 standard output, including any trailing newline. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
+Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. For a truncated preview, the rule applies to the displayed sample. To keep an intentional final newline, append ` && printf '\n'` to your command. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
 
 Choose **Preview** or press **⌘Return** to run the command with the current input and inspect the first ten lines below the field. The prompt stays open so you can edit the command and preview it again. Pipe limits the displayed sample to 16 KiB for very long lines. A preview executes the whole command, including any side effects. Return runs the current command again and delivers the result using **Run and Copy** or **Run and Insert**.
 

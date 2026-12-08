@@ -134,15 +134,10 @@ final class CommandSession: ObservableObject {
         deliver(text, to: clipboard)
     }
 
-    private func deliver(_ output: String, to board: NSPasteboard) {
-        var text = output
-        if isInserting {
-            // Inline commands such as date usually end their output with one line break.
-            if text.last == "\n" || text.last == "\r\n" { text.removeLast() }
-            guard !text.isEmpty else {
-                reportRunFailure("The command produced no text to insert.")
-                return
-            }
+    private func deliver(_ text: String, to board: NSPasteboard) {
+        if isInserting && text.isEmpty {
+            reportRunFailure("The command produced no text to insert.")
+            return
         }
         board.clearContents()
         guard board.setString(text, forType: .string) else {

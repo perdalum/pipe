@@ -42,3 +42,7 @@ Per asked to use the same direct execution gesture in Typora, Mail, TextEdit, an
 **Per’s decision.** Extend the Typora shortcut to the frontmost app. When Per presses ⌃⌥⌘R, Pipe reads the focused control’s selected text using its existing Accessibility permission. With no selection, the shortcut does nothing. The restricted **Pipe: Execute Selected Command** remains a menu option for views that provide text through Services. Filtering and insertion continue to use ⌃⌥⌘L and ⌃⌥⌘I through Services. Per made this decision directly. No board vote was taken.
 
 Revisit if a frequently used app exposes its selection only through Services, or the shortcut conflicts with another common command on Per’s Mac.
+
+## 2026-12-08 · Remove one trailing newline from Pipe results
+
+Per chose to apply the insertion rule to every output mode, including the displayed sample in Quick Command. Removing exactly one LF or CRLF makes a date or count paste inline while preserving intentionally repeated line endings. This supersedes the earlier decision to copy exact stdout. Revisit if pasting complete newline-terminated records becomes a frequent workflow.

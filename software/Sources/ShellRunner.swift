@@ -1,9 +1,21 @@
 import Darwin
 import Foundation
 
+// Normalize the final result once, after the shell pipeline has finished.
+private func removingFinalNewline(from text: String) -> String {
+    // Swift treats CRLF as a single Character.
+    guard let last = text.last, last == "\n" || last == "\r\n" else { return text }
+    return String(text.dropLast())
+}
+
 struct OutputPreview: Sendable {
     let text: String
     let truncated: Bool
+
+    private init(text: String, truncated: Bool) {
+        self.text = removingFinalNewline(from: text)
+        self.truncated = truncated
+    }
 
     // A command may produce one very long line. Bound both the read and the UI text.
     static let byteLimit = 16 * 1024
@@ -61,7 +73,7 @@ final class ShellRunner {
         execute(command: command, input: input, read: { file in
             let data = try file.readToEnd() ?? Data()
             guard let text = String(data: data, encoding: .utf8) else { throw ShellFailure.invalidUTF8 }
-            return text
+            return removingFinalNewline(from: text)
         }, completion: completion)
     }
 

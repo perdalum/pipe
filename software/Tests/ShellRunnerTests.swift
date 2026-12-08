@@ -32,10 +32,16 @@ struct ShellRunnerTests {
             precondition(actual == expected, "Unexpected output")
         }
 
-        expect(try await output("grep dalum | wc -l", "dalum\nodense\ndalum igen"), "       2\n")
-        expect(try await output("grep dalum | wc -l", "Dalum"), "       0\n")
+        expect(try await output("grep dalum | wc -l", "dalum\nodense\ndalum igen"), "       2")
+        expect(try await output("grep dalum | wc -l", "Dalum"), "       0")
         expect(try await output("cat", "$(echo not-code)\n\nÆø"), "$(echo not-code)\n\nÆø")
         expect(try await output("true"), "")
+        for (input, expected) in [("a\nb", "a\nb"), ("a\n\n", "a\n"),
+                                  ("a\r\n\r\n", "a\r\n"), ("a \t\n", "a \t"),
+                                  ("\n", ""), ("\r\n", ""), ("a\r", "a\r")] {
+            expect(try await output("cat", input), expected)
+            expectPreview(try await preview("cat", input), expected, truncated: false)
+        }
         let large = String(repeating: "ø", count: 160_000)
         expect(try await output("head -c 200000 /dev/zero >&2; cat", large), large)
         do {
@@ -65,11 +71,11 @@ struct ShellRunnerTests {
         """.write(to: config, atomically: true, encoding: .utf8)
         expect(try await output("pipe-test-tool"), "custom-tool")
         expectPreview(try await preview("format_selection", "sample"), "from config\nsample", truncated: false)
-        expect(try await output("format_selection", "dalum's $HOME\n"), "from config\ndalum's $HOME\n")
+        expect(try await output("format_selection", "dalum's $HOME\n"), "from config\ndalum's $HOME")
         expect(try await output(#"printf '%s|%s' "$0" "$#""#), "/bin/zsh|0")
-        expect(try await output("cat <<'EOF'\n$HOME 'quoted'\nEOF"), "$HOME 'quoted'\n")
+        expect(try await output("cat <<'EOF'\n$HOME 'quoted'\nEOF"), "$HOME 'quoted'")
         try "alias format_selection='print edited'".write(to: config, atomically: true, encoding: .utf8)
-        expect(try await output("format_selection"), "edited\n")
+        expect(try await output("format_selection"), "edited")
         try "print -ru2 -- broken-config; return 23".write(to: config, atomically: true, encoding: .utf8)
         do {
             _ = try await output("print should-never-run")
@@ -81,16 +87,16 @@ struct ShellRunnerTests {
         try FileManager.default.removeItem(at: config)
 
         let tenLines = "\n1\r\n\r\n3\n4\r\n5\n6\n7\n8\n9\r\n"
-        expectPreview(try await preview("true"), "", truncated: false)
-        expectPreview(try await preview("cat", tenLines), tenLines, truncated: false)
-        expectPreview(try await preview("cat", tenLines + "\n"), tenLines, truncated: true)
         let unterminated = String(tenLines.dropLast()) // CRLF is one Swift Character.
+        expectPreview(try await preview("true"), "", truncated: false)
+        expectPreview(try await preview("cat", tenLines), unterminated, truncated: false)
+        expectPreview(try await preview("cat", tenLines + "\n"), unterminated, truncated: true)
         expectPreview(try await preview("cat", unterminated), unterminated, truncated: false)
         let prefix = String(repeating: "a", count: OutputPreview.byteLimit - 1)
         expectPreview(try await preview("cat", prefix + "x"), prefix + "x", truncated: false)
         expectPreview(try await preview("cat", prefix + "🌍" + large), prefix, truncated: true)
         let manyLines = String(repeating: "\n", count: 10)
-        expectPreview(try await preview(#"cat; printf '\377'"#, manyLines), manyLines, truncated: true)
+        expectPreview(try await preview(#"cat; printf '\377'"#, manyLines), String(manyLines.dropLast()), truncated: true)
         do {
             _ = try await preview(#"printf '\377'"#)
             fatalError("Invalid UTF-8 in the visible preview incorrectly succeeded")
@@ -108,7 +114,7 @@ struct ShellRunnerTests {
         defer { try? FileManager.default.removeItem(at: marker) }
         // A subprocess that survives cancellation would write a second line here.
         let quotedPath = "'" + marker.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        expectPreview(try await preview("echo once >> \(quotedPath); cat", tenLines + "tail"), tenLines, truncated: true)
+        expectPreview(try await preview("echo once >> \(quotedPath); cat", tenLines + "tail"), unterminated, truncated: true)
         expect(try String(contentsOf: marker, encoding: .utf8), "once\n")
         try FileManager.default.removeItem(at: marker)
         let operation = Task {

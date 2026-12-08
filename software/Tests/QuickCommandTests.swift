@@ -46,8 +46,26 @@ import AppKit
         var closed = false
         session.close = { closed = true }
         session.copyDisplayedResult(to: board)
-        let visible = (1...10).map { " \($0)\n" }.joined()
+        let visible = (1...10).map { " \($0)" }.joined(separator: "\n")
         precondition(board.string(forType: .string) == visible && closed && session.returnsToSourceOnClose)
+        let repeated = CommandSession(input: "", isQuickCommand: true)
+        repeated.history = CommandHistory(defaults: defaults)
+        repeated.fieldText = #"printf 'blank\n\n'"#
+        repeated.submit()
+        while repeated.running { try await Task.sleep(for: .milliseconds(10)) }
+        repeated.copyDisplayedResult(to: board)
+        precondition(board.string(forType: .string) == "blank\n")
+
+        let insertion = CommandSession(input: "", insertionPasteboard: board)
+        insertion.history = CommandHistory(defaults: defaults)
+        insertion.fieldText = #"printf '\r\n'"#
+        insertion.submit()
+        while insertion.running { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(!insertion.didInsert && board.string(forType: .string) == "blank\n")
+        insertion.fieldText = #"printf 'insert\r\n\r\n'"#
+        insertion.submit()
+        while insertion.running { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(insertion.didInsert && board.string(forType: .string) == "insert\r\n")
         let runs = try String(contentsOf: marker, encoding: .utf8)
         precondition(runs == "run\n")
         precondition(clipboard == NSPasteboard.general.changeCount)
