@@ -22,7 +22,7 @@ Pipe runs shell commands on selected text in Mac apps. It handles **⌃⌥⌘R**
 | **⌃⌥⌘I** | **Pipe: Insert Command Output…** | Place the caret in editable text, enter `date -I`, and press Return. The command gets empty standard input. The editor inserts the date at the caret and keeps the general clipboard available for your next paste. |
 | **⌃⌥⌘R** | **Execute selected command** | Select the literal text `date -I` and press the shortcut. Pipe immediately executes the selection with empty standard input and copies successful output to the clipboard. The command stays in the source document. |
 
-For a selected command you want to inspect or edit first, press **⌃⌥⌘L** and choose **Use Selection as Command**. Pipe fills the command field with the selected text and switches to empty standard input. You can edit, preview, or press Return to run and copy. If execution fails, Pipe shows the command and its diagnostic in an editable prompt for retry. The clipboard keeps its previous contents.
+For a selected command you want to inspect or edit first, press **⌃⌥⌘L**, then **⌘U** for **Use Selection as Command**. Pipe fills the command field with the selected text and switches to empty standard input. You can edit, preview, or press Return to run and copy. If execution fails, Pipe shows the command and its diagnostic in an editable prompt for retry. The clipboard keeps its previous contents.
 
 ### Execute a selected command
 

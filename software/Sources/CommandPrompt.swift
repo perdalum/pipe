@@ -165,10 +165,11 @@ struct CommandPrompt: View {
                 historySearch
             } else {
                 if session.canUseSelectionAsCommand {
-                    Button("Use Selection as Command") {
+                    Button("Use Selection as Command (⌘U)") {
                         session.useSelectionAsCommand()
                         editing = true
                     }
+                    .keyboardShortcut("u", modifiers: .command)
                     .controlSize(.small)
                     .disabled(session.running)
                     .help("Load the selected text into the prompt. The command will receive empty standard input.")

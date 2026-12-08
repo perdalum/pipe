@@ -1,5 +1,7 @@
 Unreleased
 
+- Press ⌘U in the Pipe prompt to load the selection as an editable command.
+
 - Extend ⌃⌥⌘R from Typora to any frontmost app that exposes selected text through Accessibility. Pipe uses one permission across apps. An empty selection does nothing. The restricted **Pipe: Execute Selected Command** Service remains available from the menu. Use `--setup-shortcut` to register Pipe at login. The previous setup flag also works.
 
 - Execute a selected shell command immediately with ⌃⌥⌘R and copy its output. A failed command opens for editing and retry. To review a command before running it, open Pipe with ⌃⌥⌘L and choose **Use Selection as Command**.
