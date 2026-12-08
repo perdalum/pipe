@@ -80,8 +80,8 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow?
     private var session: CommandSession?
     private var sourceApplication: NSRunningApplication?
-    private lazy var typoraShortcut = TyporaShortcut { [weak self] app in
-        self?.runTyporaSelection(in: app)
+    private lazy var executionShortcut = ExecuteSelectionShortcut { [weak self] app in
+        self?.runFrontmostSelection(in: app)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -102,8 +102,8 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = main
         NSApp.servicesProvider = self
-        typoraShortcut.start()
-        if CommandLine.arguments.contains("--setup-typora-shortcut") {
+        executionShortcut.start()
+        if CommandLine.arguments.contains("--setup-shortcut") || CommandLine.arguments.contains("--setup-typora-shortcut") {
             do {
                 if SMAppService.mainApp.status != .enabled {
                     try SMAppService.mainApp.register()
@@ -116,7 +116,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        typoraShortcut.stop()
+        executionShortcut.stop()
     }
 
     private func requestAccessibilityIfNeeded() -> Bool {
@@ -125,17 +125,14 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
-    private func runTyporaSelection(in app: NSRunningApplication) {
+    private func runFrontmostSelection(in app: NSRunningApplication) {
         guard !showCurrentCommand(), requestAccessibilityIfNeeded() else { return }
         let pid = app.processIdentifier
         do {
-            let command = try TyporaSelection.read(from: pid)
-            // Focus may move while Typora responds to the Accessibility request.
+            let command = try SelectedCommandText.read(from: pid)
+            // Focus may move while the source app responds to the Accessibility request.
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
-            guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                NSSound.beep()
-                return
-            }
+            guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             execute(command)
         } catch {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }

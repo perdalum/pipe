@@ -14,21 +14,21 @@ The editor pitch awaits Per’s approval for circulation. Decisions about Pipe a
 
 ## Pipe
 
-Pipe runs shell commands on text from Mac apps. In Typora, Pipe handles the execute shortcut directly. The commands are also available from the **Services** menu of participating apps.
+Pipe runs shell commands on selected text in Mac apps. It handles **⌃⌥⌘R** directly. The filter and insertion shortcuts use the **Services** menu.
 
 | Shortcut | Command | Example |
 | --- | --- | --- |
 | **⌃⌥⌘L** | **Pipe…** | Select three lines in Typora or Mail, enter `grep dalum \| wc -l`, and press Return. The selection supplies standard input. Paste the count with ⌘V. |
 | **⌃⌥⌘I** | **Pipe: Insert Command Output…** | Place the caret in editable text, enter `date -I`, and press Return. The command gets empty standard input. The editor inserts the date at the caret and keeps the general clipboard available for your next paste. |
-| **⌃⌥⌘R** | **Pipe: Execute Selected Command** | Select the literal text `date -I` and press the shortcut. Pipe immediately executes the selection with empty standard input and copies successful output to the clipboard. The command stays in the source document. |
+| **⌃⌥⌘R** | **Execute selected command** | Select the literal text `date -I` and press the shortcut. Pipe immediately executes the selection with empty standard input and copies successful output to the clipboard. The command stays in the source document. |
 
 For a selected command you want to inspect or edit first, press **⌃⌥⌘L** and choose **Use Selection as Command**. Pipe fills the command field with the selected text and switches to empty standard input. You can edit, preview, or press Return to run and copy. If execution fails, Pipe shows the command and its diagnostic in an editable prompt for retry. The clipboard keeps its previous contents.
 
-### Execute a selection in Typora
+### Execute a selected command
 
-With Typora in front, select a shell command and press **Control–Option–Command–R**. Pipe uses Accessibility to read the selection and runs it directly, so you can paste the result with **⌘V**. This shortcut uses the physical R key position on a US keyboard. On other layouts, the character on that key can differ.
+Select a command such as `date -I` and press **Control–Option–Command–R**. Pipe asks the frontmost app for its selected text through macOS Accessibility. One Accessibility grant covers all apps whose focused view supplies selected text. Successful runs copy the result to the clipboard without a confirmation dialog. When a text control reports an empty selection, the shortcut does nothing. On keyboard layouts other than US, use the key at the physical R position.
 
-In Mail and other apps that offer text Services, the same shortcut invokes **Pipe: Execute Selected Command** through macOS Services. Choosing that item from Typora’s **Services** menu also uses the native Service. macOS can show **Confirm Service** on this route. Choose **Run Service** to execute the selected text.
+If Pipe reports that it cannot read the selection, the view may still expose it through Services. In those views, choose **Services → Pipe: Execute Selected Command**. This menu command is a restricted macOS Service, so macOS can ask you to confirm with **Run Service**.
 
 ### Insert command output
 
@@ -40,7 +40,7 @@ In the command field, ↑ recalls older commands and ↓ moves forward. Moving p
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
 
-Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. On exit status zero, both clipboard Services copy the command’s UTF-8 standard output, including any trailing newline. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
+Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. On exit status zero, both clipboard commands copy the command’s UTF-8 standard output, including any trailing newline. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
 
 Choose **Preview** or press **⌘Return** to run the command with the current input and inspect the first ten lines below the field. The prompt stays open so you can edit the command and preview it again. Pipe limits the displayed sample to 16 KiB for very long lines. A preview executes the whole command, including any side effects. Return runs the current command again and delivers the result using **Run and Copy** or **Run and Insert**.
 
@@ -61,20 +61,19 @@ xcodebuild -project software/Pipe.xcodeproj -scheme Pipe -configuration Release 
   -derivedDataPath "$TMPDIR/PipeBuild" build
 mkdir -p "$HOME/Applications"
 ditto "$TMPDIR/PipeBuild/Build/Products/Release/Pipe.app" "$HOME/Applications/Pipe.app"
-open "$HOME/Applications/Pipe.app"
 ```
 
-Open **System Settings → Keyboard → Keyboard Shortcuts → Services**. Under **Text**, enable the three Pipe entries and assign the shortcuts in the table above. If upgrading from the Automator prototype, clear **⌃⌥⌘L** from **Count Lines Containing dalum** first.
+Open **System Settings → Keyboard → Keyboard Shortcuts → Services**. Under **Text**, enable the three Pipe entries. Assign **⌃⌥⌘L** to **Pipe…** and **⌃⌥⌘I** to **Pipe: Insert Command Output…**. Leave **Pipe: Execute Selected Command** available from the menu and clear any previous **⌃⌥⌘R** assignment there. If upgrading from the Automator prototype, clear **⌃⌥⌘L** from **Count Lines Containing dalum** first.
 
-### Enable the Typora shortcut at login
+### Enable the execute shortcut at login
 
-With Pipe quit, run the following command once. It opens the installed copy, registers it as a macOS login item, and requests Accessibility access.
+With Pipe quit, run the following command once. It opens the installed copy, registers it as a macOS login item, and requests Accessibility access. The earlier setup flag `--setup-typora-shortcut` is also accepted.
 
 ```sh
-open "$HOME/Applications/Pipe.app" --args --setup-typora-shortcut
+open "$HOME/Applications/Pipe.app" --args --setup-shortcut
 ```
 
-In **System Settings → Privacy & Security → Accessibility**, allow **Pipe** to read Typora’s selected text. In **System Settings → General → Login Items & Extensions**, you can enable or disable **Pipe** at login. Normal launches are quiet. If macOS loses the app’s approval after a local rebuild, it may ask again when you use the Typora shortcut.
+In **System Settings → Privacy & Security → Accessibility**, enable **Pipe** once for your account. Pipe reads the current selection when you press the shortcut. In **System Settings → General → Login Items & Extensions**, you can enable or disable **Pipe** at login. A locally rebuilt copy can need fresh approval. If macOS keeps asking, remove the old Pipe entry with **−**, click **+**, and use **⇧⌘G** to select `~/Applications/Pipe.app`. Enable that copy and relaunch Pipe.
 
 ### Test
 
@@ -98,4 +97,6 @@ On 8 December 2026, an offscreen AppKit check sent ⌘Return to Pipe’s panel. 
 
 On 8 December 2026, in the earlier Services-only build, selecting `printf 'pipe-%s' 146946AB` and pressing **⌃⌥⌘R** opened the macOS confirmation for **Pipe: Execute Selected Command**. After **Run Service**, the command remained selected and ⌘V pasted exactly `pipe-146946AB`. The insertion shortcut **⌃⌥⌘I** also inserted the result of `date -I` at the caret, and one Undo removed it.
 
-On 8 December 2026, after enabling Accessibility for the installed Pipe app, selecting `printf 'pipe-%s' 3890D531` in Typora and pressing **⌃⌥⌘R** ran the command without a confirmation dialog. **⌘V** pasted exactly `pipe-3890D531`. The test restored the previous clipboard and Pipe command history.
+On 8 December 2026, with the earlier Typora-specific shortcut enabled, selecting `printf 'pipe-%s' 3890D531` in Typora and pressing **⌃⌥⌘R** ran the command without a confirmation dialog. **⌘V** pasted exactly `pipe-3890D531`. The test restored the previous clipboard and Pipe command history.
+
+During the cross-app shortcut checks on 8 December 2026, TextEdit supplied a selected command and the clipboard contained its expected output. With just a caret, pressing the shortcut preserved the clipboard. After granting the newly built Pipe Accessibility access, the installed app also copied exactly `pipe-7E4D8CC6` from the command `printf 'pipe-%s' 7E4D8CC6` selected in a read-only Mail message.

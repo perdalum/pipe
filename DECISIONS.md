@@ -34,3 +34,11 @@ The native **Pipe: Execute Selected Command** Service could require **Run Servic
 The earlier Services-only approach remains available to people who prefer macOS confirmation. Per chose the Typora-specific behavior directly. No board vote was taken.
 
 Revisit if Typora stops exposing its current selection through Accessibility or the physical key conflicts with a frequently used Typora command.
+
+## 2026-12-08 · Use the execute shortcut across apps
+
+Per asked to use the same direct execution gesture in Typora, Mail, TextEdit, and other compatible apps without enabling each app separately.
+
+**Per’s decision.** Extend the Typora shortcut to the frontmost app. When Per presses ⌃⌥⌘R, Pipe reads the focused control’s selected text using its existing Accessibility permission. With no selection, the shortcut does nothing. The restricted **Pipe: Execute Selected Command** remains a menu option for views that provide text through Services. Filtering and insertion continue to use ⌃⌥⌘L and ⌃⌥⌘I through Services. Per made this decision directly. No board vote was taken.
+
+Revisit if a frequently used app exposes its selection only through Services, or the shortcut conflicts with another common command on Per’s Mac.
