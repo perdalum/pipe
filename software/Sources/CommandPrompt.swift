@@ -9,26 +9,40 @@ final class CommandSession: ObservableObject {
             if searching, fieldText != oldValue { matchIndex = 0 }
         }
     }
-    enum Action { case copy, preview }
-    private enum Output { case copy(String), preview(OutputPreview) }
+    enum Action { case run, preview }
+    private enum Output { case text(String), preview(OutputPreview) }
     @Published private(set) var activeAction: Action?
     var running: Bool { activeAction != nil }
     @Published private(set) var lastPreview: (command: String, output: OutputPreview)?
     @Published private(set) var diagnostic: String?
     private(set) var openedEditor = false
+    private(set) var didInsert = false
+    var isInserting: Bool { insertionPasteboard != nil }
     @Published private var searchDraft: String?
     var searching: Bool { searchDraft != nil }
     @Published private(set) var matchIndex = 0
     var matches: [String] { history.matching(fieldText) }
 
     var close: () -> Void = {}
+    var showFailure: (() -> Void)?
     var history = CommandHistory()
-    private let input: String
+    @Published private var input: String
+    var canUseSelectionAsCommand: Bool { !input.isEmpty && !isInserting }
+    private let insertionPasteboard: NSPasteboard?
     private let runner = ShellRunner()
     private var dismissed = false
 
-    init(input: String) {
+    init(input: String, insertionPasteboard: NSPasteboard? = nil) {
         self.input = input
+        self.insertionPasteboard = insertionPasteboard
+    }
+
+    func useSelectionAsCommand() {
+        guard canUseSelectionAsCommand, !running, !searching else { return }
+        fieldText = input
+        input = ""
+        diagnostic = nil
+        lastPreview = nil
     }
 
     func beginSearch() {
@@ -68,7 +82,7 @@ final class CommandSession: ObservableObject {
         }
     }
 
-    func submit(_ action: Action = .copy) {
+    func submit(_ action: Action = .run) {
         let command = fieldText
         guard !searching, !running, !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         history.record(command)
@@ -81,26 +95,46 @@ final class CommandSession: ObservableObject {
             switch result {
             case .success(.preview(let preview)):
                 lastPreview = (command, preview)
-            case .success(.copy(let text)):
-                let board = NSPasteboard.general
-                board.clearContents()
-                if board.setString(text, forType: .string) {
-                    close()
-                } else {
-                    diagnostic = "The command finished, but macOS could not copy the result."
-                }
+            case .success(.text(let text)):
+                deliver(text)
             case .failure(let error):
                 lastPreview = nil
-                diagnostic = error.localizedDescription
+                reportRunFailure(error.localizedDescription)
             }
         }
 
         switch action {
         case .preview:
             runner.preview(command: command, input: input) { finish($0.map(Output.preview)) }
-        case .copy:
-            runner.run(command: command, input: input) { finish($0.map(Output.copy)) }
+        case .run:
+            runner.run(command: command, input: input) { finish($0.map(Output.text)) }
         }
+    }
+
+    private func reportRunFailure(_ message: String) {
+        diagnostic = message
+        showFailure?()
+    }
+
+    private func deliver(_ output: String) {
+        var text = output
+        if isInserting {
+            // Inline commands such as date usually end their output with one line break.
+            if text.last == "\n" || text.last == "\r\n" { text.removeLast() }
+            guard !text.isEmpty else {
+                reportRunFailure("The command produced no text to insert.")
+                return
+            }
+        }
+        let board = insertionPasteboard ?? NSPasteboard.general
+        board.clearContents()
+        guard board.setString(text, forType: .string) else {
+            reportRunFailure(isInserting ? "macOS could not return the text for insertion."
+                                         : "The command finished, but macOS could not copy the result.")
+            return
+        }
+        didInsert = isInserting
+        close()
     }
 
     func dismiss() {
@@ -118,18 +152,27 @@ struct CommandPrompt: View {
             // Keep the native field editor in place when ⌘F changes what it edits.
             TextField(session.searching ? "Find in history" : "Shell command",
                       text: $session.fieldText,
-                      prompt: Text(session.searching ? "Find in history" : "grep dalum | wc -l"))
+                      prompt: Text(session.searching ? "Find in history" : (session.isInserting ? "date -I" : "grep dalum | wc -l")))
                 .font(.system(.body, design: .monospaced))
                 .textFieldStyle(.roundedBorder)
                 .focused($editing)
                 .help(session.searching ? "Use ↑ and ↓ to browse matches." : "Use ⌘F to search or ↑ and ↓ to browse history.")
-                .disabled(session.activeAction == .copy)
+                .disabled(session.activeAction == .run)
                 .onSubmit {
                     if session.searching { session.acceptMatch() } else { session.submit() }
                 }
             if session.searching {
                 historySearch
             } else {
+                if session.canUseSelectionAsCommand {
+                    Button("Use Selection as Command") {
+                        session.useSelectionAsCommand()
+                        editing = true
+                    }
+                    .controlSize(.small)
+                    .disabled(session.running)
+                    .help("Load the selected text into the prompt. The command will receive empty standard input.")
+                }
                 commandActions
             }
         }
@@ -191,7 +234,7 @@ struct CommandPrompt: View {
                 .keyboardShortcut(.return, modifiers: .command)
                 .help("Preview the first 10 lines (⌘Return)")
                 .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button("Run and Copy") { session.submit() }
+            Button(session.isInserting ? "Run and Insert" : "Run and Copy") { session.submit() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

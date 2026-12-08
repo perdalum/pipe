@@ -1,5 +1,8 @@
 Unreleased
 
+- Execute a selected shell command immediately with ⌃⌥⌘R and copy its output. A failed command opens for editing and retry. To review a command before running it, open Pipe with ⌃⌥⌘L and choose **Use Selection as Command**.
+- Insert shell output at the caret with ⌃⌥⌘I. Pipe removes one final line break so `date -I` fits inline. The source editor handles Undo. The two clipboard Services preserve trailing line breaks.
+
 - Preview the first ten output lines in the prompt with ⌘Return. Open the shell configuration directly with **Edit .piperc…** (⌘,).
 
 - Load aliases, functions, and PATH settings from `~/.piperc` for each Pipe command. The setup script copies the calling shell’s PATH into a new configuration.

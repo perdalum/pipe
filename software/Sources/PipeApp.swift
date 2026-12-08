@@ -102,8 +102,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc(pipeSelection:userData:error:)
     func pipeSelection(_ board: NSPasteboard, userData: String?,
                        error: AutoreleasingUnsafeMutablePointer<NSString?>) {
-        guard session == nil else {
-            window?.makeKeyAndOrderFront(nil)
+        guard !showCurrentCommand() else {
             error.pointee = "Finish or cancel the open Pipe command first."
             return
         }
@@ -112,7 +111,60 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             error.pointee = "Select plain text and invoke Pipe again."
             return
         }
-        let session = CommandSession(input: input)
+        showPrompt(CommandSession(input: input))
+    }
+
+    @objc(executeSelectedCommand:userData:error:)
+    func executeSelectedCommand(_ board: NSPasteboard, userData: String?,
+                                error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        guard !showCurrentCommand() else {
+            error.pointee = "Finish or cancel the current Pipe command first."
+            return
+        }
+        guard let command = board.string(forType: .string),
+              !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            error.pointee = "Select a shell command and invoke Pipe again."
+            return
+        }
+        let session = CommandSession(input: command)
+        session.useSelectionAsCommand()
+        self.session = session
+        session.close = { [weak self] in self?.session = nil }
+        session.showFailure = { [weak self] in _ = self?.showCurrentCommand() }
+        session.submit()
+    }
+
+    // Invoking Pipe again during a direct run exposes its progress and Cancel button.
+    private func showCurrentCommand() -> Bool {
+        guard let session else { return false }
+        if let window { window.makeKeyAndOrderFront(nil) }
+        else { showPrompt(session) }
+        return true
+    }
+
+    @objc(insertCommandOutput:userData:error:)
+    func insertCommandOutput(_ board: NSPasteboard, userData: String?,
+                             error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        guard !showCurrentCommand() else {
+            error.pointee = "Finish or cancel the open Pipe command first."
+            return
+        }
+        let session = CommandSession(input: "", insertionPasteboard: board)
+        let panel = showPrompt(session)
+        // A return-valued Service must finish writing before its callback returns.
+        // End the modal session shortly before the 15-minute timeout in Info.plist.
+        let timeout = Timer(timeInterval: 890, repeats: false) { [weak panel] _ in
+            MainActor.assumeIsolated { panel?.close() }
+        }
+        RunLoop.main.add(timeout, forMode: .modalPanel)
+        NSApp.runModal(for: panel)
+        timeout.invalidate()
+        if !session.didInsert { error.pointee = "Pipe insertion cancelled." }
+    }
+
+    @discardableResult
+    private func showPrompt(_ session: CommandSession) -> CommandPanel {
+        session.showFailure = nil
         sourceApplication = NSWorkspace.shared.frontmostApplication
         self.session = session
         let window = CommandPanel(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel],
@@ -130,9 +182,11 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.center()
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         window.makeKeyAndOrderFront(nil)
+        return window
     }
 
     func windowWillClose(_ notification: Notification) {
+        if let window, NSApp.modalWindow === window { NSApp.stopModal() }
         // Opening .piperc can make the editor active while the original selection stays put.
         let returnToApp = session?.openedEditor == true ? sourceApplication : nil
         session?.dismiss()
