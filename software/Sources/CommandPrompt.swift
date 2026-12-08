@@ -13,17 +13,28 @@ final class CommandSession: ObservableObject {
         }
     }
     enum Action { case run, preview }
-    private enum Output { case text(String), preview(OutputPreview) }
+    struct Preview: Identifiable {
+        let id = UUID()
+        let command: String
+        let text: String
+        let visibleLines: Int
+
+        init(command: String, text: String) {
+            self.command = command
+            self.text = text
+            visibleLines = 1 + text.utf8.lazy.filter { $0 == 10 }.prefix(15).count
+        }
+    }
     @Published private(set) var activeAction: Action?
     var running: Bool { activeAction != nil }
-    @Published private(set) var lastPreview: (command: String, output: OutputPreview)?
+    @Published private(set) var lastPreview: Preview?
     @Published private(set) var diagnostic: String?
     private(set) var returnsToSourceOnClose = false
     private(set) var didInsert = false
     let isQuickCommand: Bool
     var displayedResultToCopy: String? {
         guard isQuickCommand, !running, !searching, !showingShortcuts, !dismissed,
-              let text = lastPreview?.output.text, !text.isEmpty else { return nil }
+              let text = lastPreview?.text, !text.isEmpty else { return nil }
         return text
     }
 
@@ -105,25 +116,20 @@ final class CommandSession: ObservableObject {
         diagnostic = nil
         activeAction = action
 
-        func finish(_ result: Result<Output, Error>) {
+        runner.run(command: command, input: input) { [self] result in
             guard !dismissed else { return }
             activeAction = nil
             switch result {
-            case .success(.preview(let preview)):
-                lastPreview = (command, preview)
-            case .success(.text(let text)):
-                deliver(text, to: insertionPasteboard ?? .general)
+            case .success(let text):
+                if action == .preview {
+                    lastPreview = Preview(command: command, text: text)
+                } else {
+                    deliver(text, to: insertionPasteboard ?? .general)
+                }
             case .failure(let error):
                 lastPreview = nil
                 reportRunFailure(error.localizedDescription)
             }
-        }
-
-        switch action {
-        case .preview:
-            runner.preview(command: command, input: input) { finish($0.map(Output.preview)) }
-        case .run:
-            runner.run(command: command, input: input) { finish($0.map(Output.text)) }
         }
     }
 
@@ -244,9 +250,6 @@ struct CommandPrompt: View {
                          : (preview.command == session.fieldText ? "Preview" : "Preview of previous command"))
                         .font(.headline)
                     Spacer()
-                    if preview.output.truncated {
-                        Text("More output omitted").font(.caption).foregroundStyle(.secondary)
-                    }
                     if session.isQuickCommand {
                         Button("Copy Result") { session.copyDisplayedResult() }
                             .keyboardShortcut(.return, modifiers: .command)
@@ -255,19 +258,13 @@ struct CommandPrompt: View {
                             .disabled(session.displayedResultToCopy == nil)
                     }
                 }
-                if preview.output.text.isEmpty {
+                if preview.text.isEmpty {
                     Text("No output").foregroundStyle(.secondary)
                 } else {
-                    ScrollView([.vertical, .horizontal]) {
-                        Text(verbatim: preview.output.text)
-                            .font(.system(.body, design: .monospaced))
-                            .fixedSize()
-                            .textSelection(.enabled)
-                            .padding(8)
-                    }
-                    .frame(height: 158)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 5))
+                    ResultTextView(text: preview.text)
+                        .id(preview.id)
+                        .frame(height: CGFloat(preview.visibleLines) * 18 + 32)
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -287,7 +284,7 @@ struct CommandPrompt: View {
             if !session.isQuickCommand {
                 Button("Preview") { session.submit(.preview) }
                     .keyboardShortcut(.return, modifiers: .command)
-                    .help("Preview the first 10 lines (⌘Return)")
+                    .help("Preview the full output (⌘Return)")
                     .disabled(session.running || session.fieldText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             Button(session.isQuickCommand ? "Run" : session.isInserting ? "Run and Insert" : "Run and Copy") { session.submit() }
@@ -324,4 +321,36 @@ struct CommandPrompt: View {
                 .disabled(results.isEmpty)
         }
     }
+}
+
+/// Each completed run gets a new viewer, initially scrolled to the first line.
+private struct ResultTextView: NSViewRepresentable {
+    let text: String
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasHorizontalScroller = true
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.borderType = .bezelBorder
+        let view = NSTextView(usingTextLayoutManager: false)
+        view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        view.isVerticallyResizable = true
+        view.isEditable = false
+        view.isRichText = false
+        view.isHorizontallyResizable = true
+        view.textContainer?.widthTracksTextView = false
+        view.textContainer?.containerSize = CGSize(width: CGFloat.greatestFiniteMagnitude,
+                                                  height: CGFloat.greatestFiniteMagnitude)
+        view.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        view.textContainerInset = NSSize(width: 6, height: 6)
+        view.setAccessibilityLabel("Command output")
+        scroll.documentView = view
+        view.string = text
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        return scroll
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {}
 }

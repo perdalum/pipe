@@ -22,11 +22,11 @@ import AppKit
         session.submit()
         while session.running { try await Task.sleep(for: .milliseconds(10)) }
         precondition(session.lastPreview?.command == "date")
-        precondition(session.lastPreview?.output.text.isEmpty == false)
+        precondition(session.lastPreview?.text.isEmpty == false)
         session.fieldText = "cat"
         session.submit()
         while session.running { try await Task.sleep(for: .milliseconds(10)) }
-        precondition(session.lastPreview?.output.text == "")
+        precondition(session.lastPreview?.text == "")
         session.copyDisplayedResult(to: board)
         precondition(board.changeCount == before)
         session.fieldText = "print -u2 quick-error; exit 7"
@@ -39,18 +39,28 @@ import AppKit
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: marker) }
         let path = marker.path.replacingOccurrences(of: "'", with: "'\\''")
-        session.fieldText = "print run >> '\(path)'; for n in {1..12}; do print -r -- \" $n\"; done"
+        session.fieldText = "print run >> '\(path)'; for n in {1..1200}; do print -r -- \" $n\"; done"
         session.submit()
         session.copyDisplayedResult(to: board)
         precondition(board.changeCount == before)
         while session.running { try await Task.sleep(for: .milliseconds(10)) }
-        precondition(session.lastPreview?.output.truncated == true)
+        let expected = (1...1200).map { " \($0)" }.joined(separator: "\n")
+        precondition(session.lastPreview?.text == expected)
+        let selection = CommandSession(input: String(repeating: "🌍", count: 20_000) + "\n" + expected, runner: runner)
+        selection.history = CommandHistory(defaults: defaults)
+        selection.fieldText = "cat"
+        selection.submit(.preview)
+        while selection.running { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(selection.lastPreview?.text == String(repeating: "🌍", count: 20_000) + "\n" + expected)
+        selection.fieldText = #"cat; printf '\377'"#
+        selection.submit(.preview)
+        while selection.running { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(selection.lastPreview == nil && selection.diagnostic?.contains("UTF-8") == true)
         session.fieldText += "; print edited"
         var closed = false
         session.close = { closed = true }
         session.copyDisplayedResult(to: board)
-        let visible = (1...10).map { " \($0)" }.joined(separator: "\n")
-        precondition(board.string(forType: .string) == visible && closed && session.returnsToSourceOnClose)
+        precondition(board.string(forType: .string) == expected && closed && session.returnsToSourceOnClose)
         let repeated = CommandSession(input: "", isQuickCommand: true, runner: runner)
         repeated.history = CommandHistory(defaults: defaults)
         repeated.fieldText = #"printf 'blank\n\n'"#
@@ -76,7 +86,7 @@ import AppKit
         precondition(insertion.didInsert && board.string(forType: .string) == "\r\n")
         repeated.submit()
         while repeated.running { try await Task.sleep(for: .milliseconds(10)) }
-        precondition(repeated.lastPreview?.output.text == "blank\n\n")
+        precondition(repeated.lastPreview?.text == "blank\n\n")
         // Copy the displayed text even if .piperc changes before ⌘Return.
         try "PIPE_PRESERVE_TRAILING_NEWLINE=0".write(to: config, atomically: true, encoding: .utf8)
         repeated.copyDisplayedResult(to: board)

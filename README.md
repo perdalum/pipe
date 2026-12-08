@@ -27,7 +27,7 @@ Filter and insertion use the source app’s Services support. Pipe updates their
 
 ### Quick Command
 
-Double-click **Pipe.app** in Finder to open Quick Command. If a prompt is already open, Finder brings that prompt and its draft forward. You can also press **⌃⌥⌘Space** even when the frontmost app has no text field. Type `date`, `pwd`, or a command from your `~/.piperc` and press **Return** to see its output in the prompt. Each run gets empty standard input. Pipe shows up to ten lines. **⌘Return** (or **Copy Result**) copies the displayed output and closes Pipe, returning you to the app where you opened it. This copies the last visible result even if you have edited the command since running it. Plain Return runs the command again. You can edit and run again, recall a command with ↑, or press Escape to close. Quick Command works without Accessibility access.
+Double-click **Pipe.app** in Finder to open Quick Command. If a prompt is already open, Finder brings that prompt and its draft forward. You can also press **⌃⌥⌘Space** even when the frontmost app has no text field. Type `date`, `pwd`, or a command from your `~/.piperc` and press **Return** to see its output in the prompt. Each run gets empty standard input. Pipe shows the complete UTF-8 output. Scroll down for later lines or sideways for wide output. **⌘Return** (or **Copy Result**) copies the entire result and closes Pipe, returning you to the app where you opened it. This copies the last visible result even if you have edited the command since running it. Plain Return runs the command again. You can edit and run again, recall a command with ↑, or press Escape to close. Quick Command works without Accessibility access.
 
 ### Execute a selected command
 
@@ -47,9 +47,9 @@ In the command field, ↑ recalls older commands and ↓ moves forward. Moving p
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
 
-Each command starts in your home directory (`$HOME`). To choose another starting directory, add a line such as `cd ~/Documents` to `~/.piperc`. Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. By default, Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. For a truncated preview, the rule applies to the displayed sample. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
+Each command starts in your home directory (`$HOME`). To choose another starting directory, add a line such as `cd ~/Documents` to `~/.piperc`. Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. By default, Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
 
-Choose **Preview** or press **⌘Return** to run the command with the current input and inspect the first ten lines below the field. The prompt stays open so you can edit the command and preview it again. Pipe limits the displayed sample to 16 KiB for very long lines. A preview executes the whole command, including any side effects. Return runs the current command again and delivers the result using **Run and Copy** or **Run and Insert**.
+Choose **Preview** or press **⌘Return** to run the command with the current input and inspect the complete output below the field. The prompt stays open so you can edit the command and preview it again. A preview executes the whole command, including any side effects. Return runs the current command again and delivers the result using **Run and Copy** or **Run and Insert**.
 
 ### Configure Pipe’s shell
 
@@ -63,7 +63,7 @@ To keep the final newline, add this line to `~/.piperc` and save:
 PIPE_PRESERVE_TRAILING_NEWLINE=1
 ```
 
-Set it to `0` or remove the line to resume trimming. The setting applies to the next run or preview. Full runs preserve the complete UTF-8 output in this mode. Quick Command still shows up to ten lines, and **⌘Return** copies the displayed sample exactly as it was rendered.
+Set it to `0` or remove the line to resume trimming. The setting applies to the next run or preview. Full runs preserve the complete UTF-8 output in this mode. In Quick Command, **⌘Return** copies the complete result with its original line endings.
 
 Define ordinary zsh aliases and functions in `~/.piperc`. The starter file includes `words` to count words and `upper` to convert text to uppercase. Both work in pipelines, such as `upper | sort`. Pipe rereads the file for every submitted command.
 

@@ -1,65 +1,6 @@
 import Darwin
 import Foundation
 
-private struct CommandOutput {
-    let file: FileHandle
-    let preserveTrailingNewline: Bool
-
-    func formatted(_ text: String) -> String {
-        // Swift treats CRLF as a single Character.
-        guard !preserveTrailingNewline, let last = text.last, last == "\n" || last == "\r\n" else { return text }
-        return String(text.dropLast())
-    }
-}
-
-struct OutputPreview: Sendable {
-    let text: String
-    let truncated: Bool
-
-    // A command may produce one very long line. Bound both the read and the UI text.
-    static let byteLimit = 16 * 1024
-
-    fileprivate static func read(from output: CommandOutput) throws -> OutputPreview {
-        let file = output.file
-        let size = try file.seekToEnd()
-        try file.seek(toOffset: 0)
-        let limit = Int(min(size, UInt64(byteLimit)))
-        var bytes = Data()
-        var lines = 0
-        while bytes.count < limit && lines < 10 {
-            let count = min(1024, limit - bytes.count)
-            guard let chunk = try file.read(upToCount: count), !chunk.isEmpty else { break }
-            var end = chunk.endIndex
-            // LF ends both LF and CRLF lines. Keep their original terminators.
-            for index in chunk.indices where chunk[index] == 0x0a {
-                lines += 1
-                if lines == 10 {
-                    end = chunk.index(after: index)
-                    break
-                }
-            }
-            bytes.append(contentsOf: chunk[..<end])
-        }
-        let truncated = UInt64(bytes.count) < size
-        if let text = String(data: bytes, encoding: .utf8) {
-            return OutputPreview(text: output.formatted(text), truncated: truncated)
-        }
-
-        // If the byte cap bisects a UTF-8 scalar, finish validating just that scalar
-        // and omit it. Malformed bytes within the preview still produce an error.
-        if truncated && bytes.count == byteLimit {
-            for _ in 0..<3 {
-                guard let next = try file.read(upToCount: 1), !next.isEmpty else { break }
-                bytes.append(next)
-                if let complete = String(data: bytes, encoding: .utf8) {
-                    return OutputPreview(text: output.formatted(String(complete.unicodeScalars.dropLast())), truncated: true)
-                }
-            }
-        }
-        throw ShellFailure.invalidUTF8
-    }
-}
-
 @MainActor
 final class ShellRunner {
     let configurationURL: URL
@@ -70,22 +11,6 @@ final class ShellRunner {
     }
 
     func run(command: String, input: String, completion: @escaping (Result<String, Error>) -> Void) {
-        execute(command: command, input: input, read: { output in
-            let data = try output.file.readToEnd() ?? Data()
-            guard let text = String(data: data, encoding: .utf8) else { throw ShellFailure.invalidUTF8 }
-            return output.formatted(text)
-        }, completion: completion)
-    }
-
-    func preview(command: String, input: String, completion: @escaping (Result<OutputPreview, Error>) -> Void) {
-        execute(command: command, input: input, read: { try OutputPreview.read(from: $0) }, completion: completion)
-    }
-
-    private func execute<Output: Sendable>(
-        command: String, input: String,
-        read: @escaping @Sendable (CommandOutput) throws -> Output,
-        completion: @escaping (Result<Output, Error>) -> Void
-    ) {
         guard active == nil else {
             completion(.failure(ShellFailure("A command is already running.")))
             return
@@ -94,7 +19,7 @@ final class ShellRunner {
         active = invocation
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try read(invocation.execute(command: command, input: input)) }
+                Result { try invocation.execute(command: command, input: input) }
             }.value
             active = nil
             completion(invocation.isCancelled ? .failure(CancellationError()) : result)
@@ -139,7 +64,7 @@ private final class ShellInvocation: @unchecked Sendable {
         }
     }
 
-    func execute(command: String, input: String) throws -> CommandOutput {
+    func execute(command: String, input: String) throws -> String {
         if isCancelled { throw CancellationError() }
         let stdin = try temporaryFile()
         let stdout = try temporaryFile()
@@ -197,7 +122,11 @@ private final class ShellInvocation: @unchecked Sendable {
         }
         try stdout.seek(toOffset: 0)
         let preserve = try setting.file.seekToEnd() == 1
-        return CommandOutput(file: stdout, preserveTrailingNewline: preserve)
+        let data = try stdout.readToEnd() ?? Data()
+        guard let text = String(data: data, encoding: .utf8) else { throw ShellFailure.invalidUTF8 }
+        // Swift treats CRLF as a single Character.
+        if !preserve, let last = text.last, last == "\n" || last == "\r\n" { return String(text.dropLast()) }
+        return text
     }
 
     // POSIX single quotes keep the value literal until zsh is ready to evaluate it.
