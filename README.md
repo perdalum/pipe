@@ -1,20 +1,10 @@
-# Lean, Mean, CLI Sidecar
-
-A small native Mac editor for writing prose, editing code and running selected text through UNIX filters. Development takes place locally on Per’s Mac.
-
-| Where | What belongs here |
-| --- | --- |
-| [Board draft](board/idea-pitch.md) | Proposals for Per to review before circulation. |
-| [Project support](project-support/original-pitch.md) | Per’s original brief and supporting material. |
-| [Software](software/) | Editor source in `Sources/`. Unit and integration tests in `Tests/`. |
-| [UX/UI review](review/ux-ui/README.md) | Hands-on editing scenarios and observations from the running app. |
-| [Working agreement](AGENTS.md) | Project roles, decision records and development conventions. |
-
-The editor pitch awaits Per’s approval for circulation. Decisions about Pipe are recorded in [DECISIONS.md](DECISIONS.md).
-
-## Pipe
+# Pipe
 
 Pipe runs shell commands on selected text in Mac apps. It handles **⌃⌥⌘R** directly. The filter and insertion shortcuts use the **Services** menu.
+
+Select text in an editor, press **⌃⌥⌘L**, enter `sort | uniq`, and press Return. Paste the sorted, distinct lines with **⌘V**.
+
+[Build and install](#build-and-install) · [Shell configuration](#configure-pipes-shell) · [Changelog](ChangeLog)
 
 | Shortcut | Command | Example |
 | --- | --- | --- |

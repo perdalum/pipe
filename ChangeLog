@@ -20,5 +20,3 @@ Unreleased
 - Fix keyboard focus after Run and Copy so ⌘V pastes into the source editor as soon as the prompt closes.
 
 - Add Pipe, a native text Service. Control–Option–Command–L opens a shell command field for the selection. Return copies successful output, and Escape cancels. The former fixed count action remains available from Services.
-
-Project setup and pitch drafting are underway.
