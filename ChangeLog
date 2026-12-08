@@ -1,5 +1,9 @@
 Unreleased
 
+1.0.0 · 2026-12-08
+
+- Open Pipe from Finder to use Quick Command or bring an existing prompt forward.
+- Start commands in the user's home directory before reading `~/.piperc`. Relative paths resolve from home by default.
 - Set `PIPE_PRESERVE_TRAILING_NEWLINE=1` in `~/.piperc` to preserve final line endings. The default still removes one LF or CRLF.
 
 - Remove exactly one trailing LF or CRLF from copied, inserted, and displayed output. Clipboard output that previously ended in a newline now pastes inline.
@@ -11,6 +15,8 @@ Unreleased
 
 - Customize the three global shortcuts from **Shortcuts…** in the Pipe prompt. The execute shortcut updates immediately and is remembered across launches.
 
+0.1.0 · 2026-12-08
+
 - License Pipe under the MIT License.
 
 - Give Pipe a macOS app icon inspired by the tobacco pipe in Magritte’s *La Trahison des images*.
@@ -20,7 +26,7 @@ Unreleased
 - Extend ⌃⌥⌘R from Typora to any frontmost app that exposes selected text through Accessibility. Pipe uses one permission across apps. An empty selection does nothing. The restricted **Pipe: Execute Selected Command** Service remains available from the menu. Use `--setup-shortcut` to register Pipe at login. The previous setup flag also works.
 
 - Execute a selected shell command immediately with ⌃⌥⌘R and copy its output. A failed command opens for editing and retry. To review a command before running it, open Pipe with ⌃⌥⌘L and choose **Use Selection as Command**.
-- Insert shell output at the caret with ⌃⌥⌘I. Pipe removes one final line break so `date -I` fits inline. The source editor handles Undo.
+- Insert shell output at the caret with ⌃⌥⌘I. Pipe removes one final line break so `date -I` fits inline. The source editor handles Undo. The two clipboard Services preserve trailing line breaks.
 
 - Preview the first ten output lines in the prompt with ⌘Return. Open the shell configuration directly with **Edit .piperc…** (⌘,).
 

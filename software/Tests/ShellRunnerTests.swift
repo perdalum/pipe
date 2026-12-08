@@ -29,8 +29,16 @@ struct ShellRunnerTests {
             precondition(result.text == text && result.truncated == truncated, "Unexpected preview")
         }
         func expect(_ actual: String, _ expected: String) {
-            precondition(actual == expected, "Unexpected output")
+            precondition(actual == expected, "Expected \(expected.debugDescription), received \(actual.debugDescription)")
         }
+
+        precondition(FileManager.default.changeCurrentDirectoryPath(directory.path))
+        let home = FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path
+        expect(try await output("pwd -P"), home)
+        expectPreview(try await preview("pwd -P"), home, truncated: false)
+        try #"builtin cd -- "${0:h}""#.write(to: config, atomically: true, encoding: .utf8)
+        expect(try await output("[[ -f .piperc && -f .zlogin ]] && print config-directory"), "config-directory")
+        try FileManager.default.removeItem(at: config)
 
         expect(try await output("grep dalum | wc -l", "dalum\nodense\ndalum igen"), "       2")
         expect(try await output("grep dalum | wc -l", "Dalum"), "       0")

@@ -152,6 +152,7 @@ private final class ShellInvocation: @unchecked Sendable {
         try stdin.seek(toOffset: 0)
 
         let shell = Process()
+        shell.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
         shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // A second parse after sourcing makes aliases available on the very first
         // command. Keep the selection on stdin and leave zsh's $0 and $@ alone.

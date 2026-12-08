@@ -46,3 +46,7 @@ Revisit if a frequently used app exposes its selection only through Services, or
 ## 2026-12-08 · Remove one trailing newline from Pipe results
 
 Per chose to apply the insertion rule to every output mode, including the displayed sample in Quick Command. Removing exactly one LF or CRLF makes a date or count paste inline while preserving intentionally repeated line endings. This supersedes the earlier decision to copy exact stdout. Revisit if pasting complete newline-terminated records becomes a frequent workflow.
+
+## 2026-12-08 · Finder launch and working directory for 1.0
+
+Per chose Quick Command as the window to open from Finder. Opening Pipe again brings the current prompt forward so a draft survives. Login and Service launches keep their own behavior. Each command starts in the home directory before reading `~/.piperc`, where an explicit `cd` can override it. Revisit if Pipe gains a workflow that supplies a specific working directory.

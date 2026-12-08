@@ -85,9 +85,31 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self?.runFrontmostSelection(in: app)
     }
 
+    private let settingUpShortcuts = CommandLine.arguments.contains("--setup-shortcut")
+        || CommandLine.arguments.contains("--setup-typora-shortcut")
+
     private lazy var quickShortcut = ExecuteSelectionShortcut(kind: .quick) { [weak self] source in
-        guard let self, !self.showCurrentCommand() else { return }
-        self.showPrompt(CommandSession(input: "", isQuickCommand: true), from: source)
+        self?.openQuickCommand(from: source)
+    }
+
+    private func openQuickCommand(from source: NSRunningApplication? = nil) {
+        guard !showCurrentCommand() else { return }
+        showPrompt(CommandSession(input: "", isQuickCommand: true), from: source)
+    }
+
+    func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        // AppKit sends this for an ordinary launch with no document.
+        let launchReason = NSAppleEventManager.shared().currentAppleEvent?
+            .paramDescriptor(forKeyword: UInt32(keyAEPropData))?.enumCodeValue
+        guard !settingUpShortcuts, launchReason != UInt32(keyAELaunchedAsLogInItem),
+              launchReason != UInt32(keyAELaunchedAsServiceItem) else { return false }
+        openQuickCommand()
+        return true
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openQuickCommand()
+        return false // We have handled the reopen, including an existing draft.
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -110,7 +132,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.servicesProvider = self
         executionShortcut.start()
         quickShortcut.start()
-        if CommandLine.arguments.contains("--setup-shortcut") || CommandLine.arguments.contains("--setup-typora-shortcut") {
+        if settingUpShortcuts {
             do {
                 if SMAppService.mainApp.status != .enabled {
                     try SMAppService.mainApp.register()
@@ -251,7 +273,7 @@ final class PipeDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             guard self?.session == nil else { return }
             if NSApp.isActive { NSApp.hide(nil) }
-            if let returnToApp, !returnToApp.isActive { returnToApp.activate(options: []) }
+            if let returnToApp, returnToApp != .current, !returnToApp.isActive { returnToApp.activate(options: []) }
         }
     }
 }

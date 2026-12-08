@@ -4,16 +4,16 @@
 
 Pipe runs shell commands on selected text in Mac apps. You can also open a quick command from Finder or another app to look something up.
 
-Select text in an editor, press **⌃⌥⌘L**, enter `sort | uniq`, and press Return. Paste the sorted, distinct lines with **⌘V**.
+After assigning the filter shortcut in **Shortcuts…**, select text in an editor, press **⌃⌥⌘L**, enter `sort | uniq`, and press Return. Paste the sorted, distinct lines with **⌘V**.
 
 This is created by me as director and GPT-6.2 Astra as coder.
 
 [Build and install](#build-and-install) · [Shell configuration](#configure-pipes-shell) · [Changelog](ChangeLog) · [MIT License](LICENSE)
 
-| Default shortcut | Command | Example |
+| Shortcut | Command | Example |
 | --- | --- | --- |
-| **⌃⌥⌘L** | **Pipe…** | Select three lines in Typora or Mail, enter `grep dalum \| wc -l`, and press Return. The selection supplies standard input. Paste the count with ⌘V. |
-| **⌃⌥⌘I** | **Pipe: Insert Command Output…** | Place the caret in editable text, enter `date -I`, and press Return. The command gets empty standard input. The editor inserts the date at the caret and keeps the general clipboard available for your next paste. |
+| **⌃⌥⌘L** (suggested) | **Pipe…** | Select three lines in Typora or Mail, enter `grep dalum \| wc -l`, and press Return. The selection supplies standard input. Paste the count with ⌘V. |
+| **⌃⌥⌘I** (suggested) | **Pipe: Insert Command Output…** | Place the caret in editable text, enter `date -I`, and press Return. The command gets empty standard input. The editor inserts the date at the caret and keeps the general clipboard available for your next paste. |
 | **⌃⌥⌘R** | **Execute selected command** | Select the literal text `date -I` and press the shortcut. Pipe immediately executes the selection with empty standard input and copies successful output to the clipboard. The command stays in the source document. |
 | **⌃⌥⌘Space** | **Quick Command** | From Finder, press the shortcut, type `date`, and press Return. The result appears in Pipe. Escape closes the prompt. |
 
@@ -27,7 +27,7 @@ Filter and insertion use the source app’s Services support. Pipe updates their
 
 ### Quick Command
 
-Press **⌃⌥⌘Space** even when the frontmost app has no text field. Type `date`, `pwd`, or a command from your `~/.piperc` and press **Return** to see its output in the prompt. Each run gets empty standard input. Pipe shows up to ten lines. **⌘Return** (or **Copy Result**) copies the displayed output and closes Pipe, returning you to the app where you opened it. This copies the last visible result even if you have edited the command since running it. Plain Return runs the command again. You can edit and run again, recall a command with ↑, or press Escape to close. Quick Command works without Accessibility access.
+Double-click **Pipe.app** in Finder to open Quick Command. If a prompt is already open, Finder brings that prompt and its draft forward. You can also press **⌃⌥⌘Space** even when the frontmost app has no text field. Type `date`, `pwd`, or a command from your `~/.piperc` and press **Return** to see its output in the prompt. Each run gets empty standard input. Pipe shows up to ten lines. **⌘Return** (or **Copy Result**) copies the displayed output and closes Pipe, returning you to the app where you opened it. This copies the last visible result even if you have edited the command since running it. Plain Return runs the command again. You can edit and run again, recall a command with ↑, or press Escape to close. Quick Command works without Accessibility access.
 
 ### Execute a selected command
 
@@ -45,7 +45,7 @@ In the command field, ↑ recalls older commands and ↓ moves forward. Moving p
 
 To search, press **⌘F** in Pipe and type a fragment such as `wc`. Pipe matches it anywhere in a saved command, ignoring case. The newest match appears first. Use ↓ and ↑ to browse matches, then Return to bring one into the command field. Edit it if needed and press Return again to run it. Escape backs out of search and restores the command you were typing.
 
-Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. By default, Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. For a truncated preview, the rule applies to the displayed sample. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
+Each command starts in your home directory (`$HOME`). To choose another starting directory, add a line such as `cd ~/Documents` to `~/.piperc`. Pipe runs commands in noninteractive `/bin/zsh -f` and reads your optional `~/.piperc` first. By default, Pipe removes exactly one trailing LF or CRLF before displaying, copying, or inserting successful output. Internal line breaks, trailing spaces, and any earlier line endings are preserved. For a truncated preview, the rule applies to the displayed sample. A nonzero exit leaves partial output uncommitted and shows the status and diagnostic in the prompt so you can edit and retry. Escape closes the prompt and cancels an active command.
 
 Choose **Preview** or press **⌘Return** to run the command with the current input and inspect the first ten lines below the field. The prompt stays open so you can edit the command and preview it again. Pipe limits the displayed sample to 16 KiB for very long lines. A preview executes the whole command, including any side effects. Return runs the current command again and delivers the result using **Run and Copy** or **Run and Insert**.
 
@@ -76,11 +76,11 @@ mkdir -p "$HOME/Applications"
 ditto "$TMPDIR/PipeBuild/Build/Products/Release/Pipe.app" "$HOME/Applications/Pipe.app"
 ```
 
-Open Pipe, then press **⌃⌥⌘Space** and choose **Shortcuts…** to assign the filter and insert Services. If upgrading from the Automator prototype, clear its old count shortcut if it conflicts.
+Double-click the installed **Pipe.app** in Finder and choose **Shortcuts…** to assign the filter and insert Services. If upgrading from the Automator prototype, clear its old count shortcut if it conflicts.
 
 ### Enable Pipe at login
 
-With Pipe quit, run the following command once. It opens the installed copy, registers it as a macOS login item, and requests Accessibility access. The earlier setup flag `--setup-typora-shortcut` is also accepted.
+At login, Pipe starts quietly so its shortcuts are available. With Pipe quit, run the following command once. It opens the installed copy, registers it as a macOS login item, and requests Accessibility access. The earlier setup flag `--setup-typora-shortcut` is also accepted.
 
 ```sh
 open "$HOME/Applications/Pipe.app" --args --setup-shortcut
@@ -107,6 +107,8 @@ swiftc -swift-version 5 software/Sources/{CommandHistory,CommandPrompt,Configura
   software/Tests/QuickCommandTests.swift -o "$TMPDIR/pipe-quick-tests"
 "$TMPDIR/pipe-quick-tests"
 ```
+
+For the 1.0.0 release, the shell tests also covered `pwd -P` from a different launch directory and an explicit `cd` in `~/.piperc`. In Finder, reopening Pipe preserved a Quick Command draft, Return displayed its output, and ⌘Return copied it. In Typora, ⌃⌥⌘L filtered selected text and ⌃⌥⌘I inserted output that one Undo removed. In a read-only Mail message, ⌃⌥⌘L followed by ⌘U loaded the selected command, and Return copied its result.
 
 On 7 December 2026 the runner tests passed on macOS 27.2.1. In a separate hands-on check, ⌃⌥⌘L opened Pipe with the command field focused in both Typora and Mail. The Typora count produced `2`. In Mail, a command that wrote partial output and exited with status 7 showed its diagnostic. Editing the command to `wc -w` and pressing Return produced `1` from the same selection. The clipboard checks included the spaces and newline printed by `wc`.
 
