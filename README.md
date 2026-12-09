@@ -16,10 +16,19 @@ This is created by me as director and GPT-6.2 Astra as coder.
 | --- | --- | --- |
 | **⌃⌥⌘L** (suggested) | **Pipe…** | Select three lines in Typora or Mail, enter `grep dalum \| wc -l`, and press Return. The selection supplies standard input. Paste the count with ⌘V. |
 | **⌃⌥⌘I** (suggested) | **Pipe: Insert Command Output…** | Place the caret in editable text, enter `date -I`, and press Return. The command gets empty standard input. The editor inserts the date at the caret and keeps the general clipboard available for your next paste. |
-| **⌃⌥⌘R** | **Execute selected command** | Select the literal text `date -I` and press the shortcut. Pipe immediately executes the selection with empty standard input and copies successful output to the clipboard. The command stays in the source document. This shortcut is not working in all applications. |
+| **⌃⌥⌘R** | **Execute selected command** | Select the literal text `date -I` and press the shortcut. Pipe immediately executes the selection with empty standard input and copies successful output to the clipboard. The command stays in the source document. See [Known app incompatibilities](#known-app-incompatibilities). |
 | **⌃⌥⌘Space** | **Quick Command** | From Finder, press the shortcut, type `date`, and press Return. The result appears in Pipe. Escape closes the prompt. |
 
 For a selected command you want to inspect or edit first, press **⌃⌥⌘L**, then **⌘U** for **Use Selection as Command**. Pipe fills the command field with the selected text and switches to empty standard input. You can edit, preview, or press Return to run and copy. If execution fails, Pipe shows the command and its diagnostic in an editable prompt for retry. The clipboard keeps its previous contents.
+
+### Known app incompatibilities
+
+| App | Affected command | What to expect |
+| --- | --- | --- |
+| WriteRoom 4.0.2 | **Pipe…** (⌃⌥⌘L) | The prompt stays closed even when you select text and choose **Pipe…** from the Services menu. **Insert Command Output** (⌃⌥⌘I) and **Execute selected command** (⌃⌥⌘R) still work. |
+| Microsoft Word | **Execute selected command** (⌃⌥⌘R) | The direct shortcut can fail in the document body. The **Pipe…** selection filter works, as shown in the demo above. To run a selected command through that prompt, press **⌃⌥⌘L**, then **⌘U**, then **Return**. |
+
+In WriteRoom, the failure occurs when the editor hands the selection to macOS Services. With three words selected, WriteRoom invoked a test Service but supplied an empty Services pasteboard with no data types. TextEdit sent the same three words as plain text in the same test. Pipe needs that text as standard input to open the filter prompt. Insertion takes no input, and direct execution reads the selection through Accessibility.
 
 ### Customize the global shortcuts
 
