@@ -30,6 +30,8 @@ For a selected command you want to inspect or edit first, press **⌃⌥⌘L**, 
 
 In WriteRoom, the failure occurs when the editor hands the selection to macOS Services. With three words selected, WriteRoom invoked a test Service but supplied an empty Services pasteboard with no data types. TextEdit sent the same three words as plain text in the same test. Pipe needs that text as standard input to open the filter prompt. Insertion takes no input, and direct execution reads the selection through Accessibility.
 
+To count words in WriteRoom, select the passage and press **⌘C**. Open **Quick Command** (**⌃⌥⌘Space**), enter `pbpaste | wc -w`, and press **Return** to see the count. Press **⌘Return** to copy the count if you need it.
+
 ### Customize the global shortcuts
 
 Open **Shortcuts…** in any Pipe prompt. Click **Edit…** beside an action, choose the modifiers and key, and click **Save**. Pipe reads your existing assignments and detects conflicts with other Pipe commands and assigned Services.
